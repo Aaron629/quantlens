@@ -1,0 +1,31 @@
+# 本機環境設定與憑證
+.env
+.env.*
+!.env.example
+
+# Jupyter 自動儲存
+.ipynb_checkpoints/
+
+# 本機 MLflow 產出
+/mlruns/
+/mlartifacts/
+/mlflow.db
+/mlflow.db-*
+
+# 本機研究資料庫
+*.sqlite
+*.sqlite3
+*.duckdb
+*.duckdb.wal
+
+# Local data and Python-generated files
+/data/
+.venv/
+__pycache__/
+*.py[oc]
+.pytest_cache/
+.ruff_cache/
+/build/
+/dist/
+/wheels/
+*.egg-info/
