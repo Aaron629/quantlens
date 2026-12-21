@@ -51,3 +51,4 @@ const groups = {
 const names=Object.assign({},...Object.values(groups))
 const sectorOf=Object.fromEntries(Object.entries(groups).flatMap(([g,group])=>
   Object.keys(group).map(code=>[code,g])))
+if(typeof module!=='undefined') module.exports={names}
