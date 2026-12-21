@@ -26,6 +26,21 @@
     <p>技術評級僅供研究，分數不代表勝率或下單指令。</p>
   </div>
   <div class="results">
+    <details id="bt">
+      <summary><b>策略回測</b><small>比較八套策略 ▾</small></summary>
+      <p>依目前板塊回測至所選交易日，沿用各策略週期。評級與「只看符合」不影響回測。</p>
+      <form id="btForm">
+        <label>回測期間<select name="span"><option value="60">近 60 日</option><option value="120">近 120 日</option><option value="0">全部可用</option></select></label>
+        <label>持有交易日<input name="hold" type="number" min="1" max="365" value="5" required></label>
+        <label>單邊手續費 %<input name="fee" type="number" min="0" max="10" step="any" value="0.1425" required></label>
+        <label>賣出稅 %<input name="tax" type="number" min="0" max="10" step="any" value="0.3" required></label>
+        <label>單邊滑價 %<input name="slip" type="number" min="0" max="10" step="any" value="0.05" required></label>
+        <button class="active" type="submit">執行回測</button>
+      </form>
+      <p>成本為模擬假設。每檔初始等額，訊號後下一個有量日收盤進場，持有期滿收盤出場，無量順延。先保留 35 筆暖機，資料不足時縮短區間。</p>
+      <small>未還原權息，未計股利與下市股票。年化與夏普以 252 日、無風險利率 0 估算，短期結果可能失真。</small>
+      <p id="btStatus" role="status"></p><div id="btReport"></div>
+    </details>
     <section id="levels" aria-label="評級篩選"></section>
     <small>點評級篩選，再點取消。展開個股查看分數與風險。</small>
     <main></main>
@@ -33,7 +48,7 @@
 </div>
 <button id="install" hidden>安裝 QuantLens</button>
 <footer>Android Chrome ⋮ → 加到主畫面<br>盤後日線，無即時報價。訊號僅供研究。</footer>
-<script src="strategy.js"></script><script src="ratings.js"></script><script src="universe.js"></script><script src="market.js"></script><script src="sample.js"></script><script>
+<script src="strategy.js"></script><script src="ratings.js"></script><script src="universe.js"></script><script src="market.js"></script><script src="sample.js"></script><script src="backtest.js"></script><script>
 
 const $=id=>document.getElementById(id)
 let stocks,dates,realData=false
@@ -92,6 +107,7 @@ window.addEventListener('beforeinstallprompt',event=>{
  }
 })
 function render(s){
+ if(realData) clearBacktest()
  const options=strategies[s]
  const key='strategy'+s
  if(mode!==s){
@@ -132,5 +148,6 @@ function render(s){
  $('count').textContent=list.filter(x=>x.hit).length+' / '+list.length+' 檔策略符合'
  document.querySelector('main').innerHTML=list.filter(x=>(level<0||(x.score>=0&&grade(x.score)===grades[level]))&&(x.hit||!$('only').checked)).map(x=>x.html).join('')||'<p>本次沒有符合條件的個股。</p>'
 }
+</script><script src="replay.js"></script><script>
 render(prefs.mode===1?1:0)
 </script><script src="daily.js"></script><script src="sync.js"></script></html>
