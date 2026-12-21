@@ -23,6 +23,7 @@ jobs:
       - run: node tests/ratings.test.js
       - run: node tests/daily.test.js
       - run: node tests/backtest.test.js
+      - run: node tests/preopen.test.js
       - name: Validate DEV deployment package without credentials
         run: npx --yes wrangler@4.86.0 deploy --dry-run
       - name: Test asset verification

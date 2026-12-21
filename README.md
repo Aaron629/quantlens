@@ -246,3 +246,13 @@ GitHub Actions 的 QuantLens checks 使用同一份 ci.yml。PR 執行 Ruff、py
 1. 在 GitHub Actions 的 repository secrets 或 DEV environment secrets 設定 CLOUDFLARE_ACCOUNT_ID 和 CLOUDFLARE_API_TOKEN。使用僅限目標帳戶的 Workers Scripts 編輯權限。不要提交 Token 或個人 Wrangler 登入檔。DEV 環境建議限制只允許 main 部署。
 2. 合併後在 Actions 查看 deploy-dev。缺少憑證會明確失敗。修復後從 QuantLens checks 選 Run workflow，指定 main 重跑。手動執行 main 也會部署。
 3. 發布後 scripts/check-dev.sh 比對首頁和 web 下所有檔案，最多嘗試五輪。若驗證失敗，已發布版本不會自動回滾。必要時將修正或還原提交透過 PR 合併至 main，重新部署並驗證。
+
+## 手機盤前通知（quant-261222-001）
+
+先在 Telegram 的 @BotFather 使用 /newbot 建立測試 Bot，開啟與新 Bot 的私人聊天並按 Start。從專案目錄執行 python3 scripts/telegram-chat.py，依提示在本機隱藏輸入 Token 並傳送一次性配對碼。請勿將 Token 或聊天識別碼提交到 Git。
+
+1. 在 GitHub 的 Settings → Secrets and variables → Actions 新增 Repository secrets：UAT_TELEGRAM_BOT_TOKEN、UAT_TELEGRAM_CHAT_ID。
+2. 在 Actions → QuantLens pre-open → Run workflow 選 main，確認手機鎖定時可收到測試文字。若聊天靜音或手機未授權通知，請先調整 Telegram 設定。手動觸發不傳行情。
+3. 確認測試效果並審核後，另設正式 TELEGRAM_BOT_TOKEN、TELEGRAM_CHAT_ID，最後在 Actions 的 Variables 新增 PREOPEN_ENABLED，值為 true。刪除變數即可停用。正式與測試使用各自 Bot 和配對資料。
+
+台北時間週一至週五 08:30 觸發，Actions 可能排隊，09:00 起停止發送。依證交所年度行事曆排除例假日，無法預知臨時停市。只使用前一交易日收盤行情，36 檔全部通過日期與評級檢查後，將短線或波段達「強力買進」的股票合為一則訊息。無符合者不發。每個排程只允許第一次執行發送，重跑不補送。工作流程未保存 Telegram 訊息或原始行情。
