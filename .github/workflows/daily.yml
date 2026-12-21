@@ -1,0 +1,17 @@
+name: Daily FinMind check
+on:
+  schedule:
+    - cron: '17 8,11 * * 1-5'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Check the 36 stocks against TAIEX
+        run: node scripts/check-daily.js
