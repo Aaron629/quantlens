@@ -16,7 +16,7 @@ function parseCalendar(payload,year){
     data.some(([day,name])=>!day.startsWith(year+'-')||!name)) throw Error('交易日曆不完整')
   return new Set(data.filter(([,name])=>!/(開始交易日|最後交易日)$/.test(name)).map(([day])=>day))
 }
-async function tradingPair(now,calendar=holidays){
+async function tradingPair(now,calendar=holidays,requireOpen=true){
   const date=new Date(now+8*3600000)
   const iso=()=>date.toISOString().slice(0,10)
   const today=iso()
@@ -27,7 +27,7 @@ async function tradingPair(now,calendar=holidays){
     if(!cache.has(year)) cache.set(year,await calendar(year))
     return !cache.get(year).has(iso())
   }
-  if(!await open()) return null
+  if(requireOpen && !await open()) return null
   for(let i=0;i<31;i++){
     date.setUTCDate(date.getUTCDate()-1)
     if(await open()) return {today,previous:iso()}
@@ -73,3 +73,16 @@ async function bulletin(clock=Date.now,getPair=tradingPair,getLines=scan){
     '技術評級僅供研究，非下單指令。'].join('\n')
 }
 module.exports.bulletin=bulletin
+
+// Use the same 16:00 Taipei cutoff as the website, including on holidays.
+async function preview(now=Date.now(),calendar=holidays,getLines=scan){
+  const cutoff=sessionWindow(now).end
+  const afterCutoff=Date.parse(cutoff+'T00:00:00+08:00')+86400000
+  const pair=await tradingPair(afterCutoff,calendar,false)
+  const lines=await getLines(now,pair)
+  return ['【測試】QuantLens 正式盤前分析試跑',
+    '排程開關已啟用｜依 '+pair.previous+' 收盤評級',
+    '掃描 '+Object.keys(universe.names).length+' 檔，強力買進 '+lines.length+' 檔',
+    ...lines,'手動試跑，非定時推播或下單指令。'].join('\n')
+}
+module.exports.preview=preview

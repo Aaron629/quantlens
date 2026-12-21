@@ -55,3 +55,38 @@ async function delivery(){
   await assert.rejects(sendTelegram('test','123:fake','456',async()=>({ok:false})))
 }
 delivery().catch(e=>{console.error(e);process.exitCode=1})
+
+async function manual(){
+  const {preview}=require('../scripts/preopen')
+  const calendar=async()=>new Set(['2026-12-25'])
+  const checkDate=async(time,expected)=>{
+    const message=await preview(Date.parse(time+'+08:00'),calendar,async(_,pair)=>{
+      assert.equal(pair.previous,expected)
+      return []
+    })
+    assert.match(message,/【測試】/)
+    assert.match(message,/強力買進 0 檔/)
+  }
+  await checkDate('2026-12-22T15:59','2026-12-21')
+  await checkDate('2026-12-22T16:00','2026-12-22')
+  await checkDate('2026-12-27T18:00','2026-12-24')
+  const env={GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_REF:'refs/heads/main',
+    NOTIFY_MODE:'check',TELEGRAM_BOT_TOKEN:'123:fake',TELEGRAM_CHAT_ID:'456'}
+  const sent=[]
+  const run=()=>notify(env,(...args)=>sent.push(args),assert.fail,async()=>'【測試】行情')
+  await assert.rejects(run(),/正式設定/)
+  env.PREOPEN_ENABLED='true'
+  await run()
+  assert.match(sent[0][0],/正式設定檢查/)
+  assert.equal(sent[0][2],'456')
+  env.NOTIFY_MODE='preview'
+  await run()
+  assert.equal(sent[1][0],'【測試】行情')
+  await assert.rejects(notify(env,assert.fail,assert.fail,async()=>{throw Error('過期')}),/過期/)
+  env.TELEGRAM_CHAT_ID=''
+  await assert.rejects(run(),/正式設定/)
+  env.GITHUB_REF='refs/heads/feature'
+  await run()
+  assert.equal(sent.length,2)
+}
+manual().catch(e=>{console.error(e);process.exitCode=1})

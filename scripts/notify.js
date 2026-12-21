@@ -1,4 +1,4 @@
-const {bulletin}=require('./preopen')
+const {bulletin,preview}=require('./preopen')
 
 async function sendTelegram(text,token,chat,request=fetch){
   if(!/^\d+:[\w-]+$/.test(token||'')||!/^\d+$/.test(chat||'')) throw Error('請確認 Telegram Bot Token 與私人 Chat ID')
@@ -8,9 +8,25 @@ async function sendTelegram(text,token,chat,request=fetch){
   })
   if(!response.ok||!(await response.json()).ok) throw Error('Telegram 拒絕通知')
 }
-async function notify(env,send=sendTelegram,build=bulletin){
+async function notify(env,send=sendTelegram,build=bulletin,trial=preview){
   if(env.GITHUB_REF!=='refs/heads/main') return
   if(env.GITHUB_EVENT_NAME==='workflow_dispatch'){
+    const mode=env.NOTIFY_MODE||'uat'
+    if(mode==='check'||mode==='preview'){
+      const missing=['TELEGRAM_BOT_TOKEN','TELEGRAM_CHAT_ID'].filter(key=>!env[key])
+      if(env.PREOPEN_ENABLED!=='true') missing.push('PREOPEN_ENABLED=true')
+      if(missing.length){
+        if(require.main===module) console.error('請檢查正式設定：'+missing.join('、'))
+        throw Error('正式設定不完整')
+      }
+      const text=mode==='check'
+        ? '【測試】QuantLens 正式設定檢查｜排程開關已啟用，正式 Telegram 通道可用。此訊息由手動測試發送。'
+        : await trial()
+      await send(text,env.TELEGRAM_BOT_TOKEN,env.TELEGRAM_CHAT_ID)
+      if(require.main===module) console.log('正式排程開關已啟用，Telegram 已接受測試訊息。')
+      return
+    }
+    if(mode!=='uat') throw Error('未知測試模式')
     await send('🔔 QuantLens 手機通知測試成功！這是測試訊息，不含市場訊號。',
       env.UAT_TELEGRAM_BOT_TOKEN,env.UAT_TELEGRAM_CHAT_ID)
     return
