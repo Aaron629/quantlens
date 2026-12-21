@@ -17,7 +17,9 @@
     <nav><button onclick="render(0)">短線評級</button><button onclick="render(1)">波段評級</button></nav>
     <section><label for="sector">板塊</label><select id="sector" onchange="level=-1;render(mode)"><option value="">全部板塊</option></select></section>
     <section><label for="day">回看交易日</label><select id="day" onchange="render(mode)"></select></section>
-    <article><small>附加策略篩選 · 調整不影響綜合分數</small><section><label for="param" id="label"></label><select id="param" onchange="render(mode)"></select></section><p id="rule"></p>
+    <article><small>附加策略篩選 · 調整不影響綜合分數</small>
+    <section><label for="strategy">選股策略</label><select id="strategy" onchange="render(mode)"></select></section>
+    <section id="period"><label for="param" id="label"></label><select id="param" onchange="render(mode)"></select></section><p id="rule"></p>
     <section><strong id="count"></strong><label><input type="checkbox" id="only" onchange="render(mode)"> 只看符合</label></section></article>
     <section><button onclick="recent()">最近一次符合</button><button onclick="jump(dates[0])">回到最新</button></section>
     <small id="notice" role="status"></small>
@@ -77,7 +79,7 @@ function jump(day){
 function recent(){
  level=-1
  const day=dates.find(d=>selected().some(([,rows])=>rows.some(r=>r[0]===d)&&
-   analyze(rows.filter(r=>r[0]<=d),mode,+$('param').value).hit))
+   analyze(rows.filter(r=>r[0]<=d),mode,+$('param').value,$('strategy').value).hit))
  if(day) jump(day)
  $('notice').textContent=day?'最近符合日期 '+day:'可回看期間內沒有符合訊號，試試波段評級。'
 }
@@ -90,21 +92,32 @@ window.addEventListener('beforeinstallprompt',event=>{
  }
 })
 function render(s){
- if(mode!==s)$('param').innerHTML=(s?[20,30]:[5,10,20]).map(k=>'<option value="'+k+'">'+k+' 日</option>').join('')
- if(mode!==s && [...$('param').options].some(o=>o.value===prefs[s])) $('param').value=prefs[s]
+ const options=strategies[s]
+ const key='strategy'+s
+ if(mode!==s){
+   $('strategy').replaceChildren(...options.map(([id,name])=>new Option(name,id)))
+   if(options.some(([id])=>id===prefs[key])) $('strategy').value=prefs[key]
+ }
+ const [id,,label,periods,rule]=options.find(([id])=>id===$('strategy').value)
+ if(mode!==s || prefs[key]!==id){
+   $('param').replaceChildren(...periods.map(k=>new Option(k+' 日',k)))
+   const savedPeriod=prefs[id]??(id===options[0][0]?prefs[s]:null)
+   if(periods.includes(+savedPeriod)) $('param').value=savedPeriod
+ }
  mode=s
  $('notice').textContent=''
- prefs={...prefs,mode,only:$('only').checked,[s]:$('param').value}
+ prefs={...prefs,mode,only:$('only').checked,[key]:id,[id]:$('param').value}
  try { localStorage.setItem('ql.filters',JSON.stringify(prefs)) } catch {}
  document.querySelectorAll('nav button').forEach((b,i)=>b.classList.toggle('active',i===s))
  const n=+$('param').value
- $('label').textContent=s?'長均線週期':'突破回看天數'
- $('rule').textContent=s?'收盤價 > 5 日均價 > '+n+' 日均價':'收盤突破前 '+n+' 日最高收盤價，且成交量達前 5 日均量的 1.2 倍以上。'
+ $('period').hidden=!periods.length
+ $('label').textContent=label
+ $('rule').textContent=rule(n)
  const list=selected().map(([code,a])=>{
  a=a.filter(r=>r[0]<=$('day').value)
  if(a.at(-1)?.[0]!==$('day').value) return {score:-1,hit:false,html:`<article>${names[code]} ${code} · 無成交資料</article>`}
  const card=ratingCard(a,s,code)
- const {hit,reason,checks}=analyze(a,s,n),p=a.at(-1)[1],pct=(p/a.at(-2)[1]-1)*100
+ const {hit,reason,checks}=analyze(a,s,n,id),p=a.at(-1)[1],pct=(p/a.at(-2)[1]-1)*100
  const series=a.slice(-30),v=series.map(r=>r[1]),min=Math.min(...v),range=Math.max(...v)-min||1
  const points=v.map((x,i)=>[i*10,86-(x-min)/range*80].join(',')).join(' ')
  return {hit,score:card.score,html:`<details><summary><div><b>${names[code]}</b> <small>${code} · ${sectorOf[code]}</small><br>${card.title}<br><small style="color:${hit?'#80ead2':'#c6d3e3'}">${reason}</small></div><aside><b>${p}</b><br><span style="color:${pct>0?'#ff9999':'#80ead2'}">${pct>0?'+':''}${pct.toFixed(2)}%</span> ⌄</aside>
