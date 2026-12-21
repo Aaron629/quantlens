@@ -29,3 +29,4 @@ __pycache__/
 /dist/
 /wheels/
 *.egg-info/
+/web/data.js
