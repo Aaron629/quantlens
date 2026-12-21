@@ -4,24 +4,27 @@
 header,nav,summary,section{display:flex;align-items:center;justify-content:space-between;gap:8px}header{letter-spacing:1px;font-weight:700;color:#7de3cc}small,p,footer{color:#a6b6ca;font-size:13px}
 h1{margin:22px 0 0;font-size:28px}button,select{background:#243243;color:inherit;border:0;border-radius:10px;padding:12px;font:inherit;cursor:pointer}button{flex:1}button.active{background:#80ead2;color:#0d2526;font-weight:bold}
 article,details{background:#192431;padding:16px;border-radius:16px;margin:12px 0}summary{cursor:pointer;list-style:none}b{font-size:18px}strong{color:#80ead2}svg{width:100%;display:block;margin:16px 0}aside{text-align:right}footer{margin-top:24px}input{accent-color:#80ead2;width:17px;height:17px;vertical-align:middle}
+#levels{gap:4px}#levels button{font-size:12px;padding:9px 0}#levels b{display:block}meter{width:32%}
 </style>
 <header>◢ QuantLens <small>DEV　/　盤後研究</small></header>
 <h1>台股訊號雷達</h1><p id="date"></p>
-<section style="margin-bottom:14px">回看交易日<select id="day" onchange="render(mode)"></select></section><nav><button onclick="render(0)">短線突破</button><button onclick="render(1)">波段趨勢</button></nav>
-<article><section><label for="param" id="label"></label><select id="param" onchange="render(mode)"></select></section><p id="rule"></p>
+<section style="margin-bottom:14px">回看交易日<select id="day" onchange="render(mode)"></select></section><nav><button onclick="render(0)">短線評級</button><button onclick="render(1)">波段評級</button></nav>
+<p>技術評級僅供研究，分數不代表勝率或下單指令。</p>
+<section id="levels" aria-label="評級篩選"></section>
+<article><small>附加策略篩選 · 調整不影響綜合分數</small><section><label for="param" id="label"></label><select id="param" onchange="render(mode)"></select></section><p id="rule"></p>
 <section><strong id="count"></strong><label><input type="checkbox" id="only" onchange="render(mode)"> 只看符合</label></section></article>
-<small>點選個股查看收盤走勢與判斷依據</small><section><button onclick="recent()">最近一次符合</button><button onclick="jump(dates[0])">回到最新</button></section>
+<small>點評級篩選，再點取消。展開個股查看分數與風險。</small><section><button onclick="recent()">最近一次符合</button><button onclick="jump(dates[0])">回到最新</button></section>
 <small id="notice" role="status"></small><main></main>
 <button id="install" hidden>安裝 QuantLens</button>
 <footer>Android Chrome ⋮ → 加到主畫面<br>模擬資料 · 不代表真實行情<br>離線快照，無即時更新。訊號僅供研究。</footer>
-<script src="sample.js"></script><script>
+<script src="ratings.js"></script><script src="sample.js"></script><script>
 
 const names={2330:'台積電',2317:'鴻海',2454:'聯發科',2308:'台達電',2881:'富邦金'}
 const $=id=>document.getElementById(id)
 if(typeof stocks==="undefined" || Object.keys(names).some(id=>!stocks[id]?.length)){document.querySelector("nav").hidden=true; document.querySelector("article").hidden=true; $("date").textContent="行情未載入，請確認連線後重新整理。"; document.querySelectorAll("button,select").forEach(el=>el.disabled=true); throw Error("Missing snapshot")}
 const dates=stocks[2330].slice(30).map(r=>r[0]).reverse().filter(d=>Object.values(stocks).every(a=>a.findIndex(r=>r[0]===d)>=30))
 $('day').innerHTML=dates.map(d=>'<option>'+d+'</option>').join('')
-let mode, prefs={}
+let level=-1, mode, prefs={}
 try { prefs=JSON.parse(localStorage.getItem('ql.filters'))||{} } catch {}
 $('only').checked=prefs.only===true
 function jump(day){
@@ -29,10 +32,11 @@ function jump(day){
  render(mode)
 }
 function recent(){
+ level=-1
  const day=dates.find(d=>Object.values(stocks).some(rows=>
    analyze(rows.filter(r=>r[0]<=d),mode,+$('param').value)[0]))
  if(day) jump(day)
- $('notice').textContent=day?'最近符合日期 '+day:'可回看期間內沒有符合訊號，試試波段趨勢。'
+ $('notice').textContent=day?'最近符合日期 '+day:'可回看期間內沒有符合訊號，試試波段評級。'
 }
 window.addEventListener('beforeinstallprompt',event=>{
  event.preventDefault()
@@ -64,16 +68,18 @@ function render(s){
  $('rule').textContent=s?'收盤價 > 5 日均價 > '+n+' 日均價':'收盤突破前 '+n+' 日最高收盤價，且成交量達前 5 日均量的 1.2 倍以上。'
  const list=Object.entries(stocks).map(([code,a])=>{
  a=a.filter(r=>r[0]<=$('day').value)
+ const card=ratingCard(a,s,code)
  const [hit,why]=analyze(a,s,n),p=a.at(-1)[1],pct=(p/a.at(-2)[1]-1)*100
  const series=a.slice(-30),v=series.map(r=>r[1]),min=Math.min(...v),range=Math.max(...v)-min||1
  const points=v.map((x,i)=>[i*10,86-(x-min)/range*80].join(',')).join(' ')
- return {hit,html:`<details><summary><div><b>${names[code]}</b> <small>${code}</small><br>${hit?'<strong>● 符合</strong>':'<small>未符合</small>'}</div><aside><b>${p}</b><br><span style="color:${pct>0?'#ff9999':'#80ead2'}">${pct>0?'+':''}${pct.toFixed(2)}%</span> ⌄</aside></summary>
+ return {hit,score:card.score,html:`<details><summary><div><b>${names[code]}</b> <small>${code}</small><br>${card.title}<br>${hit?'<strong>● 策略符合</strong>':'<small>策略未符合</small>'}</div><aside><b>${p}</b><br><span style="color:${pct>0?'#ff9999':'#80ead2'}">${pct>0?'+':''}${pct.toFixed(2)}%</span> ⌄</aside></summary>
  <svg viewBox="-2 0 294 92"><polyline points="${points}" fill="none" stroke="#80ead2" stroke-width="2.3"/></svg>
- <section><small>${series[0][0]}</small><small>30 日收盤 · 元</small><small>${series.at(-1)[0]}</small></section><p>${why}</p></details>`}
- }).sort((a,b)=>b.hit-a.hit)
+ <section><small>${series[0][0]}</small><small>30 日收盤 · 元</small><small>${series.at(-1)[0]}</small></section><p>${why}</p>${card.body}</details>`}
+ }).sort((a,b)=>b.score-a.score)
+ $('levels').innerHTML=grades.map((g,i)=>'<button class="'+(i===level?'active':'')+'" onclick="level=level==='+i+'?-1:'+i+';render(mode)">'+g+'<b>'+list.filter(x=>x.score>=0&&grade(x.score)===g).length+'</b></button>').reverse().join('')
  $('date').textContent='模擬示範 · '+stocks[2330].at(-1)[0]+'  · 5 檔上市股'
- $('count').textContent=list.filter(x=>x.hit).length+' / 5 檔符合'
- document.querySelector('main').innerHTML=list.filter(x=>x.hit||!$('only').checked).map(x=>x.html).join('')||'<p>本次沒有符合條件的個股。</p>'
+ $('count').textContent=list.filter(x=>x.hit).length+' / 5 檔策略符合'
+ document.querySelector('main').innerHTML=list.filter(x=>(level<0||(x.score>=0&&grade(x.score)===grades[level]))&&(x.hit||!$('only').checked)).map(x=>x.html).join('')||'<p>本次沒有符合條件的個股。</p>'
 }
 render(prefs.mode===1?1:0)
 </script></html>
