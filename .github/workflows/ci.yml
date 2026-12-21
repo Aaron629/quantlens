@@ -1,0 +1,22 @@
+name: QuantLens checks
+on:
+  pull_request:
+  push:
+    branches: [main, codex/mobile-mvp]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.9"
+      - run: uv python install 3.12
+      - run: uv run --locked ruff check .
+      - run: uv run --locked pytest -q
