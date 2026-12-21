@@ -75,3 +75,5 @@ details section {flex-wrap:wrap;gap:4px}
 @media (min-width:1740px) {
   main {grid-template-columns:repeat(4,minmax(0,1fr))}
 }
+#period[hidden] {display:none}
+#strategy {max-width:100%}

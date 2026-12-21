@@ -49,3 +49,21 @@ const peer=model.result[2330][1][6]
 vm.runInContext('sample[2330][1][1]+=0.5',context)
 assert.equal(vm.runInContext('prepare(sample).result[2330][1][6]',context),peer)
 assert.throws(()=>vm.runInContext('prepare({})',context))
+
+for(const [id,swing,n,prices] of [
+ ['rsi',0,6,[110,109,108,107,106,105,104,110]],
+ ['kd',0,0,[...Array(20).fill(100),110]],
+ ['macd',0,0,[...Array(34).fill(100),110]],
+ ['cross',1,20,[...Array(20).fill(100),110]],
+ ['bands',1,20,[...Array(20).fill(100),110]],
+ ['pullback',1,20,[...Array(15).fill(90),...Array(5).fill(100),110]]
+]){
+ const rows=prices.map((c,i)=>[i,c,100,110,100])
+ const test=()=>analyze(rows,swing,n,id)
+ assert.equal(test().hit,true,id)
+ assert.equal(analyze(rows.slice(-5),swing,n,id).checks.length,0)
+ rows.push([prices.length,110,100,110,100])
+ assert.equal(test().hit,false,id)
+ rows.at(-1)[1]=null
+ assert.equal(test().checks.length,0)
+}
