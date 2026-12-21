@@ -77,3 +77,17 @@ details section {flex-wrap:wrap;gap:4px}
 }
 #period[hidden] {display:none}
 #strategy {max-width:100%}
+
+#bt {min-width:0;max-width:100%;margin:0 0 16px}
+#bt summary {display:flex}
+#btForm {display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;align-items:end}
+#btForm label {color:#bed0e4;font-size:13px}
+#btForm input,#btForm select {display:block;margin:4px 0 0;width:100%;min-width:0;height:44px;border:1px solid #40536b;border-radius:8px;background:#101720;color:inherit;padding:6px;font-size:16px}
+#bt .scroll {overflow:auto;max-height:340px;border-radius:8px;background:#101720}
+#bt table {border-spacing:0;width:100%;font-size:13px;white-space:nowrap;text-align:right}
+#bt td,#bt th {padding:8px;border-bottom:1px solid #273848}
+#bt th {position:sticky;top:0;background:#243243;color:#bed0e4;z-index:1}
+#bt td:first-child,#bt th:first-child {text-align:left}
+#bt button[aria-pressed=true] {background:#80ead2;color:#101720}
+#btDetail svg {max-height:240px;background:#101720;border-radius:8px}
+#btStatus {color:#80ead2}
