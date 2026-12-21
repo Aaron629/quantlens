@@ -238,3 +238,11 @@ GitHub Actions 的 Daily FinMind check 在台灣週一至週五 16:17、19:17 �
 - 淨報酬含未實現損益。年化為期末與期初淨值比的 252/區間數 次方減一。夏普為日簡單報酬平均除以樣本標準差乘 √252，無風險利率取零，零波動不顯示。最大回撤為每日相對歷史最高淨值跌幅的最大值。雙邊週轉率為買賣成交額總和除以期間平均淨值。
 - 大盤採 TAIEX，等權基準為同一組股票期初等額買進持有，均以相同起迄收盤價、不扣成本計算。行情未還原權息，不計股利，未重建歷史成分或下市清算，可能有存活者偏差。不可據此推論未來績效。
 - 離線驗證使用 node tests/backtest.test.js。下一步以含權息事件的歷史資料核對成交與基準差異。
+
+## Cloudflare DEV 自動部署（quant-261221-013）
+
+GitHub Actions 的 QuantLens checks 使用同一份 ci.yml。PR 執行 Ruff、pytest、三組 Node 測試、Wrangler 打包預演與驗站腳本自測。只有 main 的 push 或手動選 main 執行工作流程，在 test 成功後才會進入 deploy-dev。部署序列化，開始前核對 main 最新提交。每日行情檢查維持獨立。
+
+1. 在 GitHub Actions 的 repository secrets 或 DEV environment secrets 設定 CLOUDFLARE_ACCOUNT_ID 和 CLOUDFLARE_API_TOKEN。使用僅限目標帳戶的 Workers Scripts 編輯權限。不要提交 Token 或個人 Wrangler 登入檔。DEV 環境建議限制只允許 main 部署。
+2. 合併後在 Actions 查看 deploy-dev。缺少憑證會明確失敗。修復後從 QuantLens checks 選 Run workflow，指定 main 重跑。手動執行 main 也會部署。
+3. 發布後 scripts/check-dev.sh 比對首頁和 web 下所有檔案，最多嘗試五輪。若驗證失敗，已發布版本不會自動回滾。必要時將修正或還原提交透過 PR 合併至 main，重新部署並驗證。
