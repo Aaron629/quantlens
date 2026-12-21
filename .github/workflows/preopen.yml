@@ -1,0 +1,32 @@
+name: QuantLens pre-open
+on:
+  schedule:
+    - cron: '30 0 * * 1-5'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: quantlens-preopen
+  cancel-in-progress: false
+jobs:
+  notify:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.PREOPEN_ENABLED == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Send UAT test only
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          UAT_TELEGRAM_BOT_TOKEN: ${{ secrets.UAT_TELEGRAM_BOT_TOKEN }}
+          UAT_TELEGRAM_CHAT_ID: ${{ secrets.UAT_TELEGRAM_CHAT_ID }}
+        run: node scripts/notify.js
+      - name: Send pre-open ratings
+        if: github.event_name == 'schedule'
+        env:
+          PREOPEN_ENABLED: ${{ vars.PREOPEN_ENABLED }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: node scripts/notify.js

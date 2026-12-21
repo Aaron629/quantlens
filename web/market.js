@@ -1,6 +1,7 @@
-function prepare(data){
+function prepare(data, universe={names,groups,sectorOf}){
+  const {names:stocksById,groups:themes,sectorOf:themeById}=universe
   const result={}
-  for(const code of Object.keys(names)){
+  for(const code of Object.keys(stocksById)){
     const rows=data[code]
     if(!Array.isArray(rows)||rows.length<31||rows.length>366) throw Error('筆數異常')
     result[code]=rows.map((r,i)=>{
@@ -19,7 +20,7 @@ function prepare(data){
     byDay[code]=new Map(rows.map(r=>[r[0],r]))
   }
   for(const code of Object.keys(result)){
-    const peers=Object.keys(groups[sectorOf[code]]).filter(id=>id!==code)
+    const peers=Object.keys(themes[themeById[code]]).filter(id=>id!==code)
     let index=100
     days.forEach((day,i)=>{
       const returns=[]
@@ -28,10 +29,11 @@ function prepare(data){
         if(prev&&now) returns.push(now[1]/prev[1])
       }
       if(i&&!returns.length) throw Error('缺少板塊資料')
-      if(i) index*=mean(returns)
+      if(i) index*=returns.reduce((sum,r)=>sum+r,0)/returns.length
       const row=byDay[code].get(day)
       if(row) row[6]=index
     })
   }
   return {result,days:days.slice(30).reverse()}
 }
+if(typeof module!=='undefined') module.exports={prepare}
