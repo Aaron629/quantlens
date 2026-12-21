@@ -36,3 +36,16 @@ for(const trend of [-1,0,1]){
   assert.equal(result.hit,trend===1)
   assert.equal(result.checks.every(([ok])=>ok),result.hit)
 }
+
+const fs=require('node:fs')
+const vm=require('node:vm')
+const context=vm.createContext({mean:xs=>xs.reduce((x,y)=>x+y)/xs.length})
+for(const name of ['universe','market','sample']){
+  vm.runInContext(fs.readFileSync('web/'+name+'.js','utf8'),context)
+}
+const model=vm.runInContext('prepare(sample)',context)
+assert.equal(Object.keys(model.result).length,36)
+const peer=model.result[2330][1][6]
+vm.runInContext('sample[2330][1][1]+=0.5',context)
+assert.equal(vm.runInContext('prepare(sample).result[2330][1][6]',context),peer)
+assert.throws(()=>vm.runInContext('prepare({})',context))

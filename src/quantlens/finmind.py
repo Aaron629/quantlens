@@ -16,13 +16,15 @@ REQUIRED_FIELDS = {"date", "stock_id", "open", "max", "min", "close", "Trading_V
 logger = logging.getLogger(__name__)
 
 
-def ingest_prices(start: date, end: date, output: Path) -> int:
+def ingest_prices(start: date, end: date, output: Path, code: str = "2330") -> int:
+    if code != "TAIEX" and (len(code) != 4 or not code.isascii() or not code.isdigit()):
+        raise ValueError("Expected four digits or TAIEX")
     if start > end:
         raise ValueError("start date must be on or before end date")
 
     params = {
         "dataset": "TaiwanStockPrice",
-        "data_id": "2330",
+        "data_id": code,
         "start_date": start.isoformat(),
         "end_date": end.isoformat(),
     }
@@ -69,7 +71,7 @@ def ingest_prices(start: date, end: date, output: Path) -> int:
         "raw_response": raw,
     }
     output.mkdir(parents=True, exist_ok=True)
-    destination = output / f"2330_{start}_{end}.json"
+    destination = output / f"{code}_{start}_{end}.json"
     with NamedTemporaryFile(mode="w", encoding="utf-8", dir=output, delete=False) as file:
         temporary = Path(file.name)
         try:
@@ -87,7 +89,8 @@ def ingest_prices(start: date, end: date, output: Path) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Fetch FinMind raw daily prices for 2330.")
+    parser = argparse.ArgumentParser(description="Fetch FinMind raw daily prices.")
+    parser.add_argument("--code", default="2330")
     parser.add_argument("--start", type=date.fromisoformat, default=date(2016, 1, 1))
     parser.add_argument("--end", type=date.fromisoformat)
     parser.add_argument("--output", type=Path, default=Path("data/bronze/finmind"))
@@ -95,7 +98,7 @@ def main() -> int:
     end = args.end or (datetime.now(ZoneInfo("Asia/Taipei")).date() - timedelta(days=1))
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     try:
-        ingest_prices(args.start, end, args.output)
+        ingest_prices(args.start, end, args.output, args.code)
     except (OSError, ValueError) as error:
         logger.error("source=FinMind error=%s", error)
         return 1

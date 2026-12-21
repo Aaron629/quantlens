@@ -8,6 +8,9 @@ article,details{background:#192431;padding:16px;border-radius:16px;margin:12px 0
 </style>
 <header>◢ QuantLens <small>DEV　/　盤後研究</small></header>
 <h1>台股訊號雷達</h1><p id="date"></p>
+<section><select id="sector" aria-label="板塊" onchange="level=-1;render(mode)"><option value="">全部板塊</option></select>
+<button onclick="$('file').click()">匯入行情</button><input hidden type="file" accept=".json" id="file"></section>
+<p id="source"></p>
 <section style="margin-bottom:14px">回看交易日<select id="day" onchange="render(mode)"></select></section><nav><button onclick="render(0)">短線評級</button><button onclick="render(1)">波段評級</button></nav>
 <p>技術評級僅供研究，分數不代表勝率或下單指令。</p>
 <section id="levels" aria-label="評級篩選"></section>
@@ -16,14 +19,39 @@ article,details{background:#192431;padding:16px;border-radius:16px;margin:12px 0
 <small>點評級篩選，再點取消。展開個股查看分數與風險。</small><section><button onclick="recent()">最近一次符合</button><button onclick="jump(dates[0])">回到最新</button></section>
 <small id="notice" role="status"></small><main></main>
 <button id="install" hidden>安裝 QuantLens</button>
-<footer>Android Chrome ⋮ → 加到主畫面<br>模擬資料 · 不代表真實行情<br>離線快照，無即時更新。訊號僅供研究。</footer>
-<script src="strategy.js"></script><script src="ratings.js"></script><script src="sample.js"></script><script>
+<footer>Android Chrome ⋮ → 加到主畫面<br>離線快照，無即時更新。訊號僅供研究。</footer>
+<script src="strategy.js"></script><script src="ratings.js"></script><script src="universe.js"></script><script src="market.js"></script><script src="sample.js"></script><script>
 
-const names={2330:'台積電',2317:'鴻海',2454:'聯發科',2308:'台達電',2881:'富邦金'}
 const $=id=>document.getElementById(id)
-if(typeof stocks==="undefined" || Object.keys(names).some(id=>!stocks[id]?.length)){document.querySelector("nav").hidden=true; document.querySelector("article").hidden=true; $("date").textContent="行情未載入，請確認連線後重新整理。"; document.querySelectorAll("button,select").forEach(el=>el.disabled=true); throw Error("Missing snapshot")}
-const dates=stocks[2330].slice(30).map(r=>r[0]).reverse().filter(d=>Object.values(stocks).every(a=>a.findIndex(r=>r[0]===d)>=30))
-$('day').innerHTML=dates.map(d=>'<option>'+d+'</option>').join('')
+let stocks,dates
+for(const name of Object.keys(groups)) $('sector').add(new Option(name,name))
+function loadData(data,real){
+ const model=prepare(data)
+ stocks=model.result
+ dates=model.days
+ $('day').replaceChildren(...dates.map(d=>new Option(d,d)))
+ $('source').textContent=real?'FinMind 歷史快照 · 未還原權息 · 無即時更新':'模擬示範 · 請匯入行情查看歷史資料'
+}
+function selected(){
+ return Object.entries(stocks).filter(([code])=>!$('sector').value||sectorOf[code]===$('sector').value)
+}
+$('file').onchange=async event=>{
+ const file=event.target.files[0]
+ if(!file)return
+ try{
+   if(file.size>2000000) throw Error()
+   const text=await file.text()
+   loadData(JSON.parse(text),true)
+   level=-1
+   $('only').checked=false
+   render(mode)
+   try{localStorage.setItem('ql.market',text)}catch{$('notice').textContent='本次匯入未能保存在裝置'}
+ }catch{$('notice').textContent='匯入失敗，請選擇 QuantLens 的 36 檔行情 JSON。'}
+ event.target.value=''
+}
+let saved
+try{saved=JSON.parse(localStorage.getItem('ql.market'))}catch{}
+try{loadData(saved||sample,!!saved)}catch{loadData(sample,false)}
 let level=-1, mode, prefs={}
 try { prefs=JSON.parse(localStorage.getItem('ql.filters'))||{} } catch {}
 $('only').checked=prefs.only===true
@@ -33,7 +61,7 @@ function jump(day){
 }
 function recent(){
  level=-1
- const day=dates.find(d=>Object.values(stocks).some(rows=>
+ const day=dates.find(d=>selected().some(([,rows])=>rows.some(r=>r[0]===d)&&
    analyze(rows.filter(r=>r[0]<=d),mode,+$('param').value).hit))
  if(day) jump(day)
  $('notice').textContent=day?'最近符合日期 '+day:'可回看期間內沒有符合訊號，試試波段評級。'
@@ -57,20 +85,21 @@ function render(s){
  const n=+$('param').value
  $('label').textContent=s?'長均線週期':'突破回看天數'
  $('rule').textContent=s?'收盤價 > 5 日均價 > '+n+' 日均價':'收盤突破前 '+n+' 日最高收盤價，且成交量達前 5 日均量的 1.2 倍以上。'
- const list=Object.entries(stocks).map(([code,a])=>{
+ const list=selected().map(([code,a])=>{
  a=a.filter(r=>r[0]<=$('day').value)
+ if(a.at(-1)?.[0]!==$('day').value) return {score:-1,hit:false,html:`<article>${names[code]} ${code} · 無成交資料</article>`}
  const card=ratingCard(a,s,code)
  const {hit,reason,checks}=analyze(a,s,n),p=a.at(-1)[1],pct=(p/a.at(-2)[1]-1)*100
  const series=a.slice(-30),v=series.map(r=>r[1]),min=Math.min(...v),range=Math.max(...v)-min||1
  const points=v.map((x,i)=>[i*10,86-(x-min)/range*80].join(',')).join(' ')
- return {hit,score:card.score,html:`<details><summary><div><b>${names[code]}</b> <small>${code}</small><br>${card.title}<br><small style="color:${hit?'#80ead2':'#c6d3e3'}">${reason}</small></div><aside><b>${p}</b><br><span style="color:${pct>0?'#ff9999':'#80ead2'}">${pct>0?'+':''}${pct.toFixed(2)}%</span> ⌄</aside></summary>
+ return {hit,score:card.score,html:`<details><summary><div><b>${names[code]}</b> <small>${code} · ${sectorOf[code]}</small><br>${card.title}<br><small style="color:${hit?'#80ead2':'#c6d3e3'}">${reason}</small></div><aside><b>${p}</b><br><span style="color:${pct>0?'#ff9999':'#80ead2'}">${pct>0?'+':''}${pct.toFixed(2)}%</span> ⌄</aside></summary>
  <p>${checks.map(([ok,text])=>(ok?'✓ ':'✗ ')+text).join('<br>')}</p>
  <svg viewBox="-2 0 294 92"><polyline points="${points}" fill="none" stroke="#80ead2" stroke-width="2.3"/></svg>
- <section><small>${series[0][0]}</small><small>30 日收盤 · 元</small><small>${series.at(-1)[0]}</small></section>${card.body}</details>`}
+ <section><small>${series[0][0]}</small><small>30 筆收盤 · 元</small><small>${series.at(-1)[0]}</small></section>${card.body}</details>`}
  }).sort((a,b)=>b.score-a.score)
  $('levels').innerHTML=grades.map((g,i)=>'<button class="'+(i===level?'active':'')+'" onclick="level=level==='+i+'?-1:'+i+';render(mode)">'+g+'<b>'+list.filter(x=>x.score>=0&&grade(x.score)===g).length+'</b></button>').reverse().join('')
- $('date').textContent='模擬示範 · '+stocks[2330].at(-1)[0]+'  · 5 檔上市股'
- $('count').textContent=list.filter(x=>x.hit).length+' / 5 檔策略符合'
+ $('date').textContent='資料至 '+dates[0]+' · '+list.length+' 檔 · '+($('sector').value||'六大板塊')
+ $('count').textContent=list.filter(x=>x.hit).length+' / '+list.length+' 檔策略符合'
  document.querySelector('main').innerHTML=list.filter(x=>(level<0||(x.score>=0&&grade(x.score)===grades[level]))&&(x.hit||!$('only').checked)).map(x=>x.html).join('')||'<p>本次沒有符合條件的個股。</p>'
 }
 render(prefs.mode===1?1:0)

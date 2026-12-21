@@ -40,3 +40,27 @@ def test_bad_response_preserves_existing_snapshot(tmp_path, monkeypatch, bad_raw
     with pytest.raises(ValueError):
         finmind.ingest_prices(START, END, tmp_path)
     assert path.read_bytes() == b"previous snapshot"
+
+
+def test_independent_symbols(tmp_path, monkeypatch):
+    for code in ("2330", "3558"):
+        raw = RAW.replace(b"2330", code.encode())
+        monkeypatch.setattr(finmind, "urlopen", lambda url, timeout, raw=raw: io.BytesIO(raw))
+        finmind.ingest_prices(START, END, tmp_path, code)
+    assert len(list(tmp_path.glob("*.json"))) == 2
+    with pytest.raises(ValueError):
+        finmind.ingest_prices(START, END, tmp_path, "../x")
+
+
+def test_index_alignment_and_no_trade():
+    from quantlens.snapshot import align
+
+    candle = json.loads(RAW)["data"][0]
+    day = candle["date"]
+    quotes = {"TAIEX": {day: candle}, "2330": {day: candle}}
+    assert align(quotes)["2330"][0] == [day, 1, 10, 1, 1, 1]
+    quotes["2330"][day] = dict.fromkeys(candle, 0)
+    assert align(quotes)["2330"] == []
+    quotes["2330"].clear()
+    with pytest.raises(ValueError):
+        align(quotes)

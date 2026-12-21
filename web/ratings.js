@@ -76,7 +76,6 @@ function ratingCard(rows,swing,code){
   const prev=rating(rows.slice(0,-1),swing)
   const diff=now.score-prev.score
   const color=now.score>=60?'#ffa09c':now.score<40?'#80ead2':'#ffdc94'
-  const peer={2330:'聯發科',2454:'台積電',2317:'廣達',2308:'光寶科',2881:'國泰金'}
   const change=prev.error?'前日資料不足':'前日 '+prev.label+' '+prev.score+' 分　'+(diff>0?'+':'')+diff+' 分'
   const flags=[now.rsi>=70?'RSI 偏高':'',now.rsi<=30?'RSI 偏低':'',Math.abs(now.bias)>=10?'偏離月線逾 10%':'',now.atr>=4?'波動偏高':''].filter(Boolean)
   return {
@@ -84,7 +83,7 @@ function ratingCard(rows,swing,code){
     title:'<b style="color:'+color+'">'+now.label+' · '+now.score+'</b>',
     body:'<p>'+change+'</p>'+now.parts.map(x=>
       '<section>'+x.name+' <small>'+x.weight+'%</small><meter min="0" max="100" value="'+x.value+'"></meter>'+Math.round(x.value)+'</section>'
-    ).join('')+'<p>比較基準 · 加權指數、'+peer[code]+'（同主題單一個股）</p>'+
+    ).join('')+'<p>比較基準 · 加權指數、同板塊其餘可比較個股（日等權）</p>'+
     '<small>RSI '+now.rsi.toFixed(1)+' · 月線乖離 '+now.bias.toFixed(1)+'% · ATR '+now.atr.toFixed(1)+'%</small>'+
     (flags.length?'<p style="color:#ffdc94">⚠ '+flags.join('、')+'</p>':'')
   }
