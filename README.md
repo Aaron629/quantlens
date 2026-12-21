@@ -252,7 +252,16 @@ GitHub Actions 的 QuantLens checks 使用同一份 ci.yml。PR 執行 Ruff、py
 先在 Telegram 的 @BotFather 使用 /newbot 建立測試 Bot，開啟與新 Bot 的私人聊天並按 Start。從專案目錄執行 python3 scripts/telegram-chat.py，依提示在本機隱藏輸入 Token 並傳送一次性配對碼。請勿將 Token 或聊天識別碼提交到 Git。
 
 1. 在 GitHub 的 Settings → Secrets and variables → Actions 新增 Repository secrets：UAT_TELEGRAM_BOT_TOKEN、UAT_TELEGRAM_CHAT_ID。
-2. 在 Actions → QuantLens pre-open → Run workflow 選 main，確認手機鎖定時可收到測試文字。若聊天靜音或手機未授權通知，請先調整 Telegram 設定。手動觸發不傳行情。
+2. 在 Actions → QuantLens pre-open → Run workflow 選 main，確認手機鎖定時可收到測試文字。若聊天靜音或手機未授權通知，請先調整 Telegram 設定。預設的「UAT 測試通知」不傳行情。
 3. 確認測試效果並審核後，另設正式 TELEGRAM_BOT_TOKEN、TELEGRAM_CHAT_ID，最後在 Actions 的 Variables 新增 PREOPEN_ENABLED，值為 true。刪除變數即可停用。正式與測試使用各自 Bot 和配對資料。
 
 台北時間週一至週五 08:30 觸發，Actions 可能排隊，09:00 起停止發送。依證交所年度行事曆排除例假日，無法預知臨時停市。只使用前一交易日收盤行情，36 檔全部通過日期與評級檢查後，將短線或波段達「強力買進」的股票合為一則訊息。無符合者不發。每個排程只允許第一次執行發送，重跑不補送。工作流程未保存 Telegram 訊息或原始行情。
+
+### 手動驗證正式通知（quant-261222-002）
+
+在 Actions → QuantLens pre-open → Run workflow 選 main，預設 UAT。以下兩種正式測試都必須設定 PREOPEN_ENABLED=true 和正式 Secrets，會向正式聊天室發送標有【測試】的訊息，不受盤前時段限制。開關關閉或憑證缺漏時工作失敗，不會改用 UAT 憑證。
+
+- 正式環境設定檢查：直接送固定文字，驗證正式開關與 Telegram 通道。
+- 正式盤前分析試跑：依台北時間 16:00 切換行情截止日，跳過休市日，核對最新完整交易日並掃描 36 檔。即使零檔符合也發送測試摘要。資料過期或不完整時停止。
+
+手動成功僅證明設定和通道可用。請於下一個交易日確認事件為 schedule 的執行紀錄。定時通知維持 08:30 至 09:00 前及零檔不發的限制。

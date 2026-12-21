@@ -3,10 +3,20 @@ on:
   schedule:
     - cron: '30 0 * * 1-5'
   workflow_dispatch:
+    inputs:
+      mode:
+        description: '測試模式（正式模式會發送到正式 Telegram）'
+        required: true
+        type: choice
+        default: UAT 測試通知
+        options:
+          - UAT 測試通知
+          - 正式環境設定檢查
+          - 正式盤前分析試跑
 permissions:
   contents: read
 concurrency:
-  group: quantlens-preopen
+  group: quantlens-preopen-${{ github.event_name }}
   cancel-in-progress: false
 jobs:
   notify:
@@ -18,10 +28,19 @@ jobs:
         with:
           persist-credentials: false
       - name: Send UAT test only
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'UAT 測試通知'
         env:
+          NOTIFY_MODE: uat
           UAT_TELEGRAM_BOT_TOKEN: ${{ secrets.UAT_TELEGRAM_BOT_TOKEN }}
           UAT_TELEGRAM_CHAT_ID: ${{ secrets.UAT_TELEGRAM_CHAT_ID }}
+        run: node scripts/notify.js
+      - name: Check production settings or preview ratings
+        if: github.event_name == 'workflow_dispatch' && (inputs.mode == '正式環境設定檢查' || inputs.mode == '正式盤前分析試跑')
+        env:
+          NOTIFY_MODE: ${{ inputs.mode == '正式環境設定檢查' && 'check' || 'preview' }}
+          PREOPEN_ENABLED: ${{ vars.PREOPEN_ENABLED }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: node scripts/notify.js
       - name: Send pre-open ratings
         if: github.event_name == 'schedule'
