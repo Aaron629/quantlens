@@ -17,7 +17,7 @@ article,details{background:#192431;padding:16px;border-radius:16px;margin:12px 0
 <small id="notice" role="status"></small><main></main>
 <button id="install" hidden>安裝 QuantLens</button>
 <footer>Android Chrome ⋮ → 加到主畫面<br>模擬資料 · 不代表真實行情<br>離線快照，無即時更新。訊號僅供研究。</footer>
-<script src="ratings.js"></script><script src="sample.js"></script><script>
+<script src="strategy.js"></script><script src="ratings.js"></script><script src="sample.js"></script><script>
 
 const names={2330:'台積電',2317:'鴻海',2454:'聯發科',2308:'台達電',2881:'富邦金'}
 const $=id=>document.getElementById(id)
@@ -34,7 +34,7 @@ function jump(day){
 function recent(){
  level=-1
  const day=dates.find(d=>Object.values(stocks).some(rows=>
-   analyze(rows.filter(r=>r[0]<=d),mode,+$('param').value)[0]))
+   analyze(rows.filter(r=>r[0]<=d),mode,+$('param').value).hit))
  if(day) jump(day)
  $('notice').textContent=day?'最近符合日期 '+day:'可回看期間內沒有符合訊號，試試波段評級。'
 }
@@ -46,15 +46,6 @@ window.addEventListener('beforeinstallprompt',event=>{
    $('install').hidden=true
  }
 })
-function analyze(a,s,n){
- const price=a.at(-1)[1],prev=a.slice(-n-1,-1)
- const high=Math.max(...prev.map(r=>r[1]))
- const ratio=a.at(-1)[2]/(a.slice(-6,-1).reduce((t,r)=>t+r[2],0)/5)
- const avg=k=>a.slice(-k).reduce((t,r)=>t+r[1],0)/k
- const fast=avg(5),slow=avg(n)
- return s?[price>fast&&fast>slow,'5 日均價 '+fast.toFixed(2)+' · '+n+' 日均價 '+slow.toFixed(2)]:
- [price>high&&ratio>=1.2,'前 '+n+' 日最高收盤 '+high+' · 量比 '+ratio.toFixed(2)]
-}
 function render(s){
  if(mode!==s)$('param').innerHTML=(s?[20,30]:[5,10,20]).map(k=>'<option value="'+k+'">'+k+' 日</option>').join('')
  if(mode!==s && [...$('param').options].some(o=>o.value===prefs[s])) $('param').value=prefs[s]
@@ -69,12 +60,13 @@ function render(s){
  const list=Object.entries(stocks).map(([code,a])=>{
  a=a.filter(r=>r[0]<=$('day').value)
  const card=ratingCard(a,s,code)
- const [hit,why]=analyze(a,s,n),p=a.at(-1)[1],pct=(p/a.at(-2)[1]-1)*100
+ const {hit,reason,checks}=analyze(a,s,n),p=a.at(-1)[1],pct=(p/a.at(-2)[1]-1)*100
  const series=a.slice(-30),v=series.map(r=>r[1]),min=Math.min(...v),range=Math.max(...v)-min||1
  const points=v.map((x,i)=>[i*10,86-(x-min)/range*80].join(',')).join(' ')
- return {hit,score:card.score,html:`<details><summary><div><b>${names[code]}</b> <small>${code}</small><br>${card.title}<br>${hit?'<strong>● 策略符合</strong>':'<small>策略未符合</small>'}</div><aside><b>${p}</b><br><span style="color:${pct>0?'#ff9999':'#80ead2'}">${pct>0?'+':''}${pct.toFixed(2)}%</span> ⌄</aside></summary>
+ return {hit,score:card.score,html:`<details><summary><div><b>${names[code]}</b> <small>${code}</small><br>${card.title}<br><small style="color:${hit?'#80ead2':'#c6d3e3'}">${reason}</small></div><aside><b>${p}</b><br><span style="color:${pct>0?'#ff9999':'#80ead2'}">${pct>0?'+':''}${pct.toFixed(2)}%</span> ⌄</aside></summary>
+ <p>${checks.map(([ok,text])=>(ok?'✓ ':'✗ ')+text).join('<br>')}</p>
  <svg viewBox="-2 0 294 92"><polyline points="${points}" fill="none" stroke="#80ead2" stroke-width="2.3"/></svg>
- <section><small>${series[0][0]}</small><small>30 日收盤 · 元</small><small>${series.at(-1)[0]}</small></section><p>${why}</p>${card.body}</details>`}
+ <section><small>${series[0][0]}</small><small>30 日收盤 · 元</small><small>${series.at(-1)[0]}</small></section>${card.body}</details>`}
  }).sort((a,b)=>b.score-a.score)
  $('levels').innerHTML=grades.map((g,i)=>'<button class="'+(i===level?'active':'')+'" onclick="level=level==='+i+'?-1:'+i+';render(mode)">'+g+'<b>'+list.filter(x=>x.score>=0&&grade(x.score)===g).length+'</b></button>').reverse().join('')
  $('date').textContent='模擬示範 · '+stocks[2330].at(-1)[0]+'  · 5 檔上市股'

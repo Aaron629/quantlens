@@ -20,3 +20,19 @@ for(const mode of [0,1]){
  down[0][6]=null
  assert.ok(rating(down,mode).error)
 }
+
+const analyze=require('../web/strategy')
+function short(price,volume){
+  const rows=Array.from({length:5},()=>['',100,100])
+  return analyze([...rows,['',price,volume]],false,5)
+}
+assert.equal(short(101,120).hit,true)
+assert.equal(short(100,120).reason,'量能達標，未突破')
+assert.equal(short(101,87).reason,'已突破，量能未達標')
+assert.equal(short(99,92).reason,'未突破，量能未達標')
+assert.equal(analyze([],false,5).hit,false)
+for(const trend of [-1,0,1]){
+  const result=analyze(series(trend),true,20)
+  assert.equal(result.hit,trend===1)
+  assert.equal(result.checks.every(([ok])=>ok),result.hit)
+}
