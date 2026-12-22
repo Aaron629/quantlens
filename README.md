@@ -270,3 +270,8 @@ GitHub Actions 的 QuantLens checks 使用同一份 ci.yml。PR 執行 Ruff、py
 ### 排程隔離診斷（quant-261222-003）
 
 12/22 上午未查到盤前 schedule 執行紀錄，凌晨手動正式行情試跑成功。新增 `.github/workflows/schedule-test.yml`，在台北時間 12/22 13:00–16:55 每五分鐘安排一次，不抓行情、不傳送通知、不使用 Secrets。手動執行僅驗證診斷程式本身；正式驗收需查看 Schedule Diagnostic 的 `schedule` 事件及實際 UTC、台北執行時間。若仍無紀錄，保留證據並續查 GitHub 排程。驗證後移除診斷 Workflow（Cron 為無年份的暫時設定），不得把診斷成功等同正式盤前推播成功。
+
+
+### 排程重新註冊診斷（quant-261222-004）
+
+12/22 14:11 手動 Schedule Diagnostic 成功，但仍未查到自動 schedule 執行紀錄。Repository Actions permissions 已確認允許所有 actions 與 reusable workflows。暫時將 Cron 改為 `3-58/5 * * * *`，排除指定日期與時段限制，於每小時第 3、8、13 至 58 分觸發。合併後查看自動事件；此設定每日持續執行，驗證後立即停用或移除診斷 Workflow。不變更正式通知或行情程式。若仍無自動紀錄，續查排程註冊、Actor 及 GitHub 排程服務，不將手動成功當成自動觸發成功。
