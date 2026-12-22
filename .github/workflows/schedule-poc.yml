@@ -1,0 +1,50 @@
+name: Cloudflare Schedule POC
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Start or stop the isolated schedule diagnostic'
+        required: true
+        type: choice
+        default: start
+        options: [start, stop]
+permissions:
+  contents: read
+concurrency:
+  group: quantlens-cloudflare-schedule-poc
+  cancel-in-progress: false
+jobs:
+  deploy-poc:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: DEV
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Reject superseded main revisions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          [[ "$latest" == "$GITHUB_SHA" ]] || exit 1
+      - run: node tests/schedule-poc.test.mjs
+      - name: Start or stop the isolated Worker
+        env:
+          MODE: ${{ inputs.mode }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          : "${CLOUDFLARE_ACCOUNT_ID:?Missing CLOUDFLARE_ACCOUNT_ID}"
+          : "${CLOUDFLARE_API_TOKEN:?Missing CLOUDFLARE_API_TOKEN}"
+          cd workers/schedule-poc
+          case "$MODE" in
+            start) config=wrangler.jsonc ;;
+            stop)
+              node --input-type=module -e 'import fs from "node:fs"; const config = JSON.parse(fs.readFileSync("wrangler.jsonc")); config.triggers.crons = []; fs.writeFileSync("wrangler.stop.jsonc", JSON.stringify(config));'
+              config=wrangler.stop.jsonc ;;
+            *) exit 1 ;;
+          esac
+          npx --yes wrangler@4.86.0 deploy --config "$config"
