@@ -29,4 +29,6 @@ quant-261222-003 新增獨立 Schedule Diagnostic。合併後於 2026-12-22 台�
 
 quant-261222-004：手動診斷成功，自動觸發尚無紀錄。改用 `3-58/5 * * * *` 重新診斷，不限日期與時段；驗收至少一筆 schedule 事件，之後立即停用或移除，避免持續消耗 Actions 資源。
 
-quant-261222-005：Cloudflare 獨立排程 POC，新增 UTC 五分鐘 Cron、結構化延遲日誌、離線測試與獨立手動 start/stop workflow。待部署後至少驗證三個連續時槽、延遲 0–60 秒，再停用；未涉及正式通知、GitHub API 或網站資產。下一步才評估外部 dispatch。
+quant-261222-005：Cloudflare 獨立排程 POC 已驗證三個連續五分鐘時槽。Cloudflare 均在分鐘第 54 秒排定，handler 約 400–469 ms 後開始；原 `delay_ms` 只代表 handler 相對排定事件的延遲，下一步分開記錄理論 Cron 偏移。尚未涉及正式通知或網站資產。
+
+quant-261222-006：加入隔離式 Cloudflare → GitHub workflow dispatch。接收 workflow 只記錄來源和時間，不抓行情或發 Telegram；Worker Token 限單一 repository 的 Actions write，保存在 Cloudflare Secret。驗收一筆 source 為 `cloudflare-schedule-poc` 的自動執行紀錄後立即 stop，再另行設計正式盤前切換、冪等性及時間窗。
