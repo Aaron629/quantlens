@@ -275,3 +275,14 @@ GitHub Actions 的 QuantLens checks 使用同一份 ci.yml。PR 執行 Ruff、py
 ### 排程重新註冊診斷（quant-261222-004）
 
 12/22 14:11 手動 Schedule Diagnostic 成功，但仍未查到自動 schedule 執行紀錄。Repository Actions permissions 已確認允許所有 actions 與 reusable workflows。暫時將 Cron 改為 `3-58/5 * * * *`，排除指定日期與時段限制，於每小時第 3、8、13 至 58 分觸發。合併後查看自動事件；此設定每日持續執行，驗證後立即停用或移除診斷 Workflow。不變更正式通知或行情程式。若仍無自動紀錄，續查排程註冊、Actor 及 GitHub 排程服務，不將手動成功當成自動觸發成功。
+
+
+### Cloudflare 排程 POC（quant-261222-005）
+
+新增獨立的 `quantlens-schedule-poc` Worker，設定 UTC 每五分鐘觸發。僅記錄 Cloudflare 提供的預定時間、實際進入 handler 的 UTC/台北時間與 `delay_ms`；不存取行情、不打 GitHub API、不發 Telegram、不使用通知憑證，也不開放 HTTP 網址。既有 `quantlens-dev` 網站設定與正式排程不變。
+
+- 本機：`node tests/schedule-poc.test.mjs`；打包預演：`npx --yes wrangler@4.86.0 deploy --dry-run --config workers/schedule-poc/wrangler.jsonc`。
+- 經審核合併後，至 Actions → Cloudflare Schedule POC → Run workflow，選 `main` 與 `start`，才會部署獨立 Worker（使用既有 DEV Cloudflare Secrets；若權限不足先確認範圍，不擴權）。不隨 main push 部署 POC。
+- 到 Cloudflare Dashboard → Workers & Pages → quantlens-schedule-poc → Observability 查看 `SCHEDULE_DIAGNOSTIC`，比對各筆 `scheduled_at_taipei`、`started_at_taipei` 與 `delay_ms`。Cron 變更最多可能需約 15 分鐘傳播，從確認生效後計數。初步驗收目標：至少 3 個連續五分鐘時槽均有紀錄，每筆延遲 0–60 秒；缺漏或異常延遲據實記錄，這不是 SLA。
+- 驗證完成或無需繼續時，從同一 GitHub workflow 手動選 `stop`，將此 Worker 的 Cron 設為空陣列；確認 Cloudflare Trigger 已移除。不要在停止後再次執行 start，除非需要新測試。既有 GitHub Schedule Diagnostic 也應另行停用或移除。
+- 下一階段待確認 POC 才接 GitHub workflow_dispatch 並設計正式通知冪等性及時間窗；本次不建立或傳送任何新憑證。
