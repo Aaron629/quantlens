@@ -17,8 +17,9 @@ function normalizeTrade(raw){
   if(!/^\d{4,6}$/.test(code)) throw Error('股票代碼需為 4 至 6 位數字')
   if(name.length>30) throw Error('股票名稱過長')
   if(!['buy','sell'].includes(side)) throw Error('交易類型格式不正確')
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||Number.isNaN(Date.parse(date+'T00:00:00Z')))
-    throw Error('成交日期格式不正確')
+  const parsedDate=new Date(date+'T00:00:00Z')
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||Number.isNaN(parsedDate.valueOf())||
+    parsedDate.toISOString().slice(0,10)!==date) throw Error('成交日期格式不正確')
   return {id,code,name,side,date,
     quantity:tradeNumber(raw.quantity,'股數',{integer:true,positive:true}),
     price:tradeNumber(raw.price,'成交價格',{positive:true}),
@@ -33,7 +34,7 @@ function validateLedger(rows){
   return trades
 }
 function calculatePositions(rows){
-  const trades=rows.map(normalizeTrade).sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id))
+  const trades=rows.map(normalizeTrade).sort((a,b)=>a.date.localeCompare(b.date))
   const result={}
   for(const trade of trades){
     const position=result[trade.code]??{code:trade.code,name:trade.name,quantity:0,
