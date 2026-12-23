@@ -302,3 +302,12 @@ GitHub Actions 的 QuantLens checks 使用同一份 ci.yml。PR 執行 Ruff、py
 正式接收 workflow 只接受 `source=cloudflare-preopen`，且仍受 `PREOPEN_ENABLED=true`、08:30–08:59 台北時間、交易日曆、行情完整性與零檔不發限制。固定 concurrency 將重複 dispatch 依序處理；同一 UTC 日（在 08:30 台北與台北日期相同）若已有較早執行紀錄，後續執行成功結束但略過通知。任何第一次執行失敗也不自動補送，避免 Telegram 已接收但 GitHub 未能確認時重複通知。
 
 合併不會自動啟用正式 Cron。部署前先確認 Cloudflare Secret `GITHUB_ACTIONS_TOKEN` 尚有效、正式 Telegram Secrets 及 `PREOPEN_ENABLED=true` 已設定，再於 Actions → Cloudflare Pre-open Scheduler 手動選 `main`、`start`。需要停用時選 `stop`；Cron 變更可能需要數分鐘傳播。手動 UAT、正式設定檢查與正式盤前分析試跑仍保留在 QuantLens pre-open。
+
+
+### 單一帳戶持股與交易帳本（quant-261223-002）
+
+新增裝置本機的買進／賣出交易帳本，股票代碼以字串保存以保留 ETF 前導零。持股由交易日期順序依移動加權平均成本推導；買進費稅加入成本，賣出費稅自收入扣除，禁止在任一歷史時間點賣超。持股股數大於零時出現在「實際持有」，全部賣出後退出持有區但保留交易歷史。
+
+交易資料只寫入瀏覽器 `localStorage` 的 `ql.portfolio.v1`，不包含在 Git、Cloudflare 或行情快照。支援 JSON 匯出及覆蓋式匯入；清除瀏覽器資料前必須先匯出備份。本版為單一帳戶，只處理買進、賣出、手續費與交易稅，未處理股利、股票股利、分割、減資或跨券商庫存。
+
+「實際持有」篩選目前只對已有行情的股票顯示評級。名單外持股仍顯示股數、平均成本與成本總額，但標示尚未載入行情，不計算市值及未實現損益。下一任務再將裝置持股代碼安全納入行情同步。

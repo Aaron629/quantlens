@@ -91,3 +91,22 @@ details section {flex-wrap:wrap;gap:4px}
 #bt button[aria-pressed=true] {background:#80ead2;color:#101720}
 #btDetail svg {max-height:240px;background:#101720;border-radius:8px}
 #btStatus {color:#80ead2}
+
+
+#portfolioPanel{margin:18px 0}
+#portfolioPanel summary{display:flex}
+#tradeForm{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;align-items:end}
+#tradeForm label{color:#bed0e4;font-size:13px}
+#tradeForm input,#tradeForm select{display:block;margin:4px 0 0;width:100%;min-width:0;height:44px;border:1px solid #40536b;border-radius:8px;background:#101720;color:inherit;padding:6px;font-size:16px}
+#tradeForm button{min-width:110px}
+.portfolioActions{margin:16px 0;flex-wrap:wrap}
+#portfolioStatus{color:#80ead2}
+#portfolioStatus.error{color:#ff9999}
+#portfolioPositions{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+#portfolioPositions article{margin:0;padding:12px}
+.portfolioScroll{overflow:auto;max-height:360px;border-radius:8px;background:#101720}
+.portfolioScroll table{border-spacing:0;width:100%;font-size:13px;white-space:nowrap;text-align:right}
+.portfolioScroll td,.portfolioScroll th{padding:8px;border-bottom:1px solid #273848}
+.portfolioScroll th{position:sticky;top:0;background:#243243;color:#bed0e4;z-index:1}
+.portfolioScroll td:first-child,.portfolioScroll th:first-child{text-align:left}
+.portfolioScroll button{min-height:34px;padding:5px 8px;margin-left:4px}
