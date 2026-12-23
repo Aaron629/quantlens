@@ -120,10 +120,11 @@ $('tradeForm').onsubmit=event=>{
     quantity:data.get('quantity'),price:data.get('price'),fee:data.get('fee'),tax:data.get('tax')
   })
   try{
-    const next=editingTradeId?portfolioTrades.map(x=>x.id===editingTradeId?trade:x):[...portfolioTrades,trade]
+    const edited=Boolean(editingTradeId)
+    const next=edited?portfolioTrades.map(x=>x.id===editingTradeId?trade:x):[...portfolioTrades,trade]
     portfolioTrades=validateLedger(next)
     resetTradeForm()
-    refreshPortfolio(editingTradeId?'交易已更新。':'交易已新增。')
+    refreshPortfolio(edited?'交易已更新。':'交易已新增。')
   }catch(error){portfolioStatus(error.message,true)}
 }
 $('tradeCancel').onclick=resetTradeForm
