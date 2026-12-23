@@ -293,3 +293,12 @@ GitHub Actions 的 QuantLens checks 使用同一份 ci.yml。PR 執行 Ruff、py
 在既有隔離 Worker 加入 GitHub workflow dispatch，Worker 程式將 API 目標固定為 `.github/workflows/cloudflare-dispatch-test.yml`。接收 workflow 僅記錄 event、source 與 UTC 收件時間，不抓行情、不讀 Telegram Secrets、不發通知。Worker 使用 Cloudflare Secret `GITHUB_ACTIONS_TOKEN` 呼叫 GitHub API；Token 不得放入 Wrangler 設定或 Git。
 
 建立 fine-grained personal access token 時只選 `Aaron629/quantlens`，Repository permissions 僅給 Actions: Read and write。到 Cloudflare Dashboard 的 `quantlens-schedule-poc` → Settings → Variables and Secrets 新增 Secret `GITHUB_ACTIONS_TOKEN`。完成後才合併並從 Cloudflare Schedule POC 手動選 `start` 重新部署。驗收一筆自動執行的 Cloudflare Dispatch Diagnostic，確認 source 為 `cloudflare-schedule-poc`；隨即在 Cloudflare Schedule POC 選 `stop`，避免每五分鐘持續消耗 Actions。`Actions: Read and write` 是 repository 層級權限，GitHub 無法把 Token 再限縮至單一 workflow；本階段靠 Worker 寫死診斷 endpoint 隔離正式流程。因此 Token 必須只選單一 repository、設定短效期並妥善保存在 Cloudflare Secret。正式切換另開任務。
+
+
+### Cloudflare 正式盤前排程（quant-261223-001）
+
+以已驗證的 `quantlens-schedule-poc` Worker 承接正式外部排程。Cron 改為 UTC 週一至週五 00:30（台北 08:30），並 dispatch `.github/workflows/preopen-cloudflare.yml`。GitHub 原生 schedule 及兩支暫時診斷 workflow 移除，避免雙重觸發。Worker 技術名稱暫時保留 POC，後續如需改名須先確認 Cloudflare 權限及 Secret 是否保留。
+
+正式接收 workflow 只接受 `source=cloudflare-preopen`，且仍受 `PREOPEN_ENABLED=true`、08:30–08:59 台北時間、交易日曆、行情完整性與零檔不發限制。固定 concurrency 將重複 dispatch 依序處理；同一 UTC 日（在 08:30 台北與台北日期相同）若已有較早執行紀錄，後續執行成功結束但略過通知。任何第一次執行失敗也不自動補送，避免 Telegram 已接收但 GitHub 未能確認時重複通知。
+
+合併不會自動啟用正式 Cron。部署前先確認 Cloudflare Secret `GITHUB_ACTIONS_TOKEN` 尚有效、正式 Telegram Secrets 及 `PREOPEN_ENABLED=true` 已設定，再於 Actions → Cloudflare Pre-open Scheduler 手動選 `main`、`start`。需要停用時選 `stop`；Cron 變更可能需要數分鐘傳播。手動 UAT、正式設定檢查與正式盤前分析試跑仍保留在 QuantLens pre-open。

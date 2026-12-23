@@ -1,0 +1,46 @@
+name: QuantLens pre-open scheduled
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: 'External scheduler source'
+        required: true
+        type: string
+        default: manual
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: quantlens-preopen-scheduled
+  cancel-in-progress: false
+jobs:
+  notify:
+    if: github.ref == 'refs/heads/main' && inputs.source == 'cloudflare-preopen' && vars.PREOPEN_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Allow only the first scheduled run of the Taipei day
+        id: dedupe
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          start="$(date -u +'%Y-%m-%dT00:00:00Z')"
+          runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/preopen-cloudflare.yml/runs?event=workflow_dispatch&branch=main&per_page=20")"
+          prior="$(jq --argjson current "$GITHUB_RUN_ID" --arg start "$start"             '[.workflow_runs[] | select(.id != $current and .created_at >= $start)] | length' <<<"$runs")"
+          if (( prior > 0 )); then
+            echo "Earlier scheduled run already exists for this Taipei trading day; skip notification."
+            echo "send=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "send=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Send pre-open ratings
+        if: steps.dedupe.outputs.send == 'true'
+        env:
+          NOTIFY_MODE: scheduled
+          PREOPEN_ENABLED: ${{ vars.PREOPEN_ENABLED }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: node scripts/notify.js

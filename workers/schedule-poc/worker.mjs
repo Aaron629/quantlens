@@ -1,6 +1,6 @@
-const CRON_EXPRESSION = "*/5 * * * *";
-const CRON_INTERVAL_MS = 5 * 60 * 1000;
-const DISPATCH_URL = "https://api.github.com/repos/Aaron629/quantlens/actions/workflows/cloudflare-dispatch-test.yml/dispatches";
+const CRON_EXPRESSION = "30 0 * * 1-5";
+const MINUTE_MS = 60 * 1000;
+const DISPATCH_URL = "https://api.github.com/repos/Aaron629/quantlens/actions/workflows/preopen-cloudflare.yml/dispatches";
 
 const taipei = (ms) => new Date(ms + 8 * 3600000).toISOString().replace("Z", "+08:00");
 
@@ -10,13 +10,13 @@ export function cronRecord(controller, now = Date.now()) {
     throw new TypeError("Invalid scheduled or execution timestamp");
   }
   if (controller.cron !== CRON_EXPRESSION) {
-    throw new TypeError(`Unsupported diagnostic cron: ${controller.cron}`);
+    throw new TypeError(`Unsupported pre-open cron: ${controller.cron}`);
   }
 
-  const nominal = Math.floor(scheduled / CRON_INTERVAL_MS) * CRON_INTERVAL_MS;
+  const nominal = Math.floor(scheduled / MINUTE_MS) * MINUTE_MS;
   const handlerDelay = now - scheduled;
   return {
-    event: "SCHEDULE_DIAGNOSTIC",
+    event: "PREOPEN_SCHEDULE",
     source: "cloudflare",
     cron: controller.cron,
     nominal_at_utc: new Date(nominal).toISOString(),
@@ -27,7 +27,6 @@ export function cronRecord(controller, now = Date.now()) {
     started_at_taipei: taipei(now),
     cron_offset_ms: scheduled - nominal,
     handler_delay_ms: handlerDelay,
-    delay_ms: handlerDelay,
   };
 }
 
@@ -43,11 +42,11 @@ export async function dispatchWorkflow(env, fetchImpl = fetch) {
       Authorization: `Bearer ${env.GITHUB_ACTIONS_TOKEN}`,
       "Content-Type": "application/json",
       "X-GitHub-Api-Version": "2026-03-10",
-      "User-Agent": "quantlens-schedule-poc",
+      "User-Agent": "quantlens-preopen-scheduler",
     },
     body: JSON.stringify({
       ref: "main",
-      inputs: { source: "cloudflare-schedule-poc" },
+      inputs: { source: "cloudflare-preopen" },
     }),
   });
 
@@ -67,7 +66,7 @@ export async function dispatchWorkflow(env, fetchImpl = fetch) {
   return {
     event: "GITHUB_WORKFLOW_DISPATCH",
     source: "cloudflare",
-    workflow: "cloudflare-dispatch-test.yml",
+    workflow: "preopen-cloudflare.yml",
     ref: "main",
     status: response.status,
     workflow_run_id: payload.workflow_run_id ?? null,

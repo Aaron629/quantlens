@@ -10,7 +10,7 @@
 | MVP-004 已支援手機、平板與桌面響應式版面 | 先用標明來源的測試資料驗證 360px 手機介面，顯示資料日期、個股走勢及缺漏狀態 |
 | MVP-005 五級評分與八項策略逐條說明已加入，已接入回測，待完整板塊基準 | 下一步核對八項策略的歷史訊號及回測結果。突破基準排除當日，測試資料不足、臨界值及歷史回看，顯示觸發依據 |
 | MVP-006 已完成盤後檢查與前景同步 | 在免費額度內安排盤後掃描，使用台北交易日，驗證休市、延遲、重跑及部分缺資料的處理 |
-| MVP-007 UAT 手機已驗收，新增正式設定檢查及行情試跑，待驗證 schedule 觸發（已規劃隔離診斷） | Telegram 先在 UAT 測試，依交易日、代碼、策略版本去重。過期資料不發訊號 |
+| MVP-007 UAT 與 Cloudflare 外部 dispatch 已驗收，正式排程 PR 待部署 | Telegram 先在 UAT 測試，依交易日、代碼、策略版本去重。過期資料不發訊號 |
 | MVP-008 已完成八策略回測首版，待權息與真實成交核對 | 回測記錄成交時點、費稅、滑價、權息處理及最大回撤，檢查未來資訊洩漏 |
 
 ## 環境規劃
@@ -32,3 +32,6 @@ quant-261222-004：手動診斷成功，自動觸發尚無紀錄。改用 `3-58/
 quant-261222-005：Cloudflare 獨立排程 POC 已驗證三個連續五分鐘時槽。Cloudflare 均在分鐘第 54 秒排定，handler 約 400–469 ms 後開始；原 `delay_ms` 只代表 handler 相對排定事件的延遲，下一步分開記錄理論 Cron 偏移。尚未涉及正式通知或網站資產。
 
 quant-261222-006：加入隔離式 Cloudflare → GitHub workflow dispatch。接收 workflow 只記錄來源和時間，不抓行情或發 Telegram；Worker Token 限單一 repository 的 Actions write，保存在 Cloudflare Secret。驗收一筆 source 為 `cloudflare-schedule-poc` 的自動執行紀錄後立即 stop，再另行設計正式盤前切換、冪等性及時間窗。
+
+
+quant-261223-001：將 Cloudflare Cron 改為工作日 UTC 00:30，dispatch 獨立的正式盤前 workflow；移除 GitHub 原生 Cron 與暫時診斷 workflows。正式 workflow 保留開關、08:30–08:59 時間窗、交易日及行情檢查，並以固定 concurrency 加同日既有 run 查詢避免重複通知。合併不自動部署，需人工 start，仍可人工 stop。
