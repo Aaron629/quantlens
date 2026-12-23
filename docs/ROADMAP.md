@@ -35,3 +35,6 @@ quant-261222-006：加入隔離式 Cloudflare → GitHub workflow dispatch。接
 
 
 quant-261223-001：將 Cloudflare Cron 改為工作日 UTC 00:30，dispatch 獨立的正式盤前 workflow；移除 GitHub 原生 Cron 與暫時診斷 workflows。正式 workflow 保留開關、08:30–08:59 時間窗、交易日及行情檢查，並以固定 concurrency 加同日既有 run 查詢避免重複通知。合併不自動部署，需人工 start，仍可人工 stop。
+
+
+quant-261223-002：新增單一帳戶的裝置本機交易帳本、實際持有區塊、移動加權平均成本、已實現／未實現損益，以及 JSON 匯出匯入。實際交易資料不進 Git 或雲端；名單外持股先標示尚未載入行情，下一任務再加入動態行情名單。

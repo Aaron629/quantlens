@@ -24,6 +24,8 @@ jobs:
       - run: node tests/daily.test.js
       - run: node tests/backtest.test.js
       - run: node tests/preopen.test.js
+      - run: node tests/portfolio.test.js
+      - run: node --check web/portfolio-ui.js
       - run: node tests/schedule-poc.test.mjs
       - name: Validate isolated Cloudflare schedule POC without credentials
         run: npx --yes wrangler@4.86.0 deploy --dry-run --config workers/schedule-poc/wrangler.jsonc

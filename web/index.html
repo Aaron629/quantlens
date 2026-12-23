@@ -12,10 +12,37 @@
     <button id="refresh">立即更新</button>
   </section>
 </div>
+<details id="portfolioPanel">
+  <summary><b>實際持有與交易紀錄</b><small id="portfolioSummary">0 檔持有 · 0 筆交易</small></summary>
+  <p>交易資料只保存在目前瀏覽器，不會上傳 GitHub 或 Cloudflare。請定期匯出備份。</p>
+  <form id="tradeForm">
+    <label>股票代碼<input id="tradeCode" name="code" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" required></label>
+    <label>名稱（選填）<input name="name" maxlength="30"></label>
+    <label>類型<select id="tradeSide" name="side"><option value="buy">買進</option><option value="sell">賣出</option></select></label>
+    <label>成交日期<input id="tradeDate" name="date" type="date" required></label>
+    <label>股數<input name="quantity" type="number" min="1" step="1" required></label>
+    <label>成交價<input name="price" type="number" min="0.01" step="0.01" required></label>
+    <label>手續費<input id="tradeFee" name="fee" type="number" min="0" step="0.01" value="0" required></label>
+    <label>交易稅<input id="tradeTax" name="tax" type="number" min="0" step="0.01" value="0" required></label>
+    <button id="tradeSubmit" class="active" type="submit">新增交易</button>
+    <button id="tradeCancel" type="button" hidden>取消修改</button>
+  </form>
+  <section class="portfolioActions">
+    <button type="button" id="portfolioExport">匯出交易備份</button>
+    <button type="button" onclick="$('portfolioImport').click()">匯入交易備份</button>
+    <input hidden id="portfolioImport" type="file" accept=".json,application/json">
+  </section>
+  <p id="portfolioStatus" role="status"></p>
+  <div id="portfolioPositions"></div>
+  <div class="portfolioScroll"><table>
+    <thead><tr><th>日期</th><th>股票</th><th>類型</th><th>股數</th><th>價格</th><th>費稅</th><th>操作</th></tr></thead>
+    <tbody id="tradeRows"></tbody>
+  </table></div>
+</details>
 <div id="analysis" hidden>
   <div class="filters">
     <nav><button onclick="render(0)">短線評級</button><button onclick="render(1)">波段評級</button></nav>
-    <section><label for="sector">板塊</label><select id="sector" onchange="level=-1;render(mode)"><option value="">全部板塊</option></select></section>
+    <section><label for="sector">板塊</label><select id="sector" onchange="level=-1;render(mode)"><option value="">全部板塊</option><option value="__portfolio__">實際持有</option></select></section>
     <section><label for="day">回看交易日</label><select id="day" onchange="render(mode)"></select></section>
     <article><small>附加策略篩選 · 調整不影響綜合分數</small>
     <section><label for="strategy">選股策略</label><select id="strategy" onchange="render(mode)"></select></section>
@@ -48,7 +75,7 @@
 </div>
 <button id="install" hidden>安裝 QuantLens</button>
 <footer>Android Chrome ⋮ → 加到主畫面<br>盤後日線，無即時報價。訊號僅供研究。</footer>
-<script src="strategy.js"></script><script src="ratings.js"></script><script src="universe.js"></script><script src="market.js"></script><script src="sample.js"></script><script src="backtest.js"></script><script>
+<script src="strategy.js"></script><script src="ratings.js"></script><script src="universe.js"></script><script src="market.js"></script><script src="sample.js"></script><script src="portfolio.js"></script><script src="backtest.js"></script><script>
 
 const $=id=>document.getElementById(id)
 let stocks,dates,realData=false
@@ -62,7 +89,9 @@ function loadData(data,real,model=prepare(data)){
  $('source').textContent=real?'FinMind 盤後日線 · 未還原權息':'尚無有效行情 · 可手動匯入'
 }
 function selected(){
- return Object.entries(stocks).filter(([code])=>!$('sector').value||sectorOf[code]===$('sector').value)
+ const filter=$('sector').value
+ return Object.entries(stocks).filter(([code])=>filter==='__portfolio__'
+   ?portfolioCodes().includes(code):!filter||sectorOf[code]===filter)
 }
 $('file').onchange=async event=>{
  const file=event.target.files[0]
@@ -143,11 +172,13 @@ function render(s){
  <section><small>${series[0][0]}</small><small>30 筆收盤 · 元</small><small>${series.at(-1)[0]}</small></section>${card.body}</details>`}
  }).sort((a,b)=>b.score-a.score)
  $('levels').innerHTML=grades.map((g,i)=>'<button class="'+(i===level?'active':'')+'" onclick="level=level==='+i+'?-1:'+i+';render(mode)">'+g+'<b>'+list.filter(x=>x.score>=0&&grade(x.score)===g).length+'</b></button>').reverse().join('')
- $('date').textContent='資料至 '+dates[0]+' · '+list.length+' 檔 · '+($('sector').value||'六大板塊')
+ const scope=$('sector').value==='__portfolio__'?'實際持有':($('sector').value||'六大板塊')
+ $('date').textContent='資料至 '+dates[0]+' · '+list.length+' 檔 · '+scope
  if(!realData) $('date').textContent='等待盤後行情'
  $('count').textContent=list.filter(x=>x.hit).length+' / '+list.length+' 檔策略符合'
  document.querySelector('main').innerHTML=list.filter(x=>(level<0||(x.score>=0&&grade(x.score)===grades[level]))&&(x.hit||!$('only').checked)).map(x=>x.html).join('')||'<p>本次沒有符合條件的個股。</p>'
+ if(typeof renderPortfolio==='function') renderPortfolio()
 }
-</script><script src="replay.js"></script><script>
+</script><script src="portfolio-ui.js"></script><script src="replay.js"></script><script>
 render(prefs.mode===1?1:0)
 </script><script src="daily.js"></script><script src="sync.js"></script></html>
