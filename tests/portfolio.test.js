@@ -21,6 +21,10 @@ assert.throws(()=>validateLedger([buy1,{...sell,quantity:101}]),/超過當時持
 assert.throws(()=>validateLedger([buy1,{...buy1}]),/不可重複/)
 assert.throws(()=>normalizeTrade({...buy1,code:50}),/4 至 6 位/)
 assert.throws(()=>normalizeTrade({...buy1,quantity:0}),/股數/)
+assert.throws(()=>normalizeTrade({...buy1,date:'2026-02-31'}),/日期/)
+const sameDaySell={...sell,id:'same-sell',date:'2026-10-01',quantity:100}
+assert.equal(calculatePositions([buy1,sameDaySell])['0050'].quantity,0)
+assert.throws(()=>calculatePositions([sameDaySell,buy1]),/超過當時持股/)
 const backup=exportLedger([buy1,buy2,sell],'2026-12-23T00:00:00.000Z')
 assert.deepEqual(importLedger(backup),[buy1,buy2,sell])
 assert.throws(()=>importLedger('{"version":2,"trades":[]}'),/版本/)
