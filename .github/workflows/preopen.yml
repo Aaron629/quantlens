@@ -1,7 +1,5 @@
 name: QuantLens pre-open
 on:
-  schedule:
-    - cron: '30 0 * * 1-5'
   workflow_dispatch:
     inputs:
       mode:
@@ -16,11 +14,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: quantlens-preopen-${{ github.event_name }}
+  group: quantlens-preopen-manual
   cancel-in-progress: false
 jobs:
   notify:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.PREOPEN_ENABLED == 'true')
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -28,23 +26,16 @@ jobs:
         with:
           persist-credentials: false
       - name: Send UAT test only
-        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'UAT 測試通知'
+        if: inputs.mode == 'UAT 測試通知'
         env:
           NOTIFY_MODE: uat
           UAT_TELEGRAM_BOT_TOKEN: ${{ secrets.UAT_TELEGRAM_BOT_TOKEN }}
           UAT_TELEGRAM_CHAT_ID: ${{ secrets.UAT_TELEGRAM_CHAT_ID }}
         run: node scripts/notify.js
       - name: Check production settings or preview ratings
-        if: github.event_name == 'workflow_dispatch' && (inputs.mode == '正式環境設定檢查' || inputs.mode == '正式盤前分析試跑')
+        if: inputs.mode == '正式環境設定檢查' || inputs.mode == '正式盤前分析試跑'
         env:
           NOTIFY_MODE: ${{ inputs.mode == '正式環境設定檢查' && 'check' || 'preview' }}
-          PREOPEN_ENABLED: ${{ vars.PREOPEN_ENABLED }}
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: node scripts/notify.js
-      - name: Send pre-open ratings
-        if: github.event_name == 'schedule'
-        env:
           PREOPEN_ENABLED: ${{ vars.PREOPEN_ENABLED }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}

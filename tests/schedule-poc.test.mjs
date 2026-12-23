@@ -4,37 +4,36 @@ import { cronRecord, dispatchWorkflow, runScheduled } from "../workers/schedule-
 
 const config = JSON.parse(readFileSync(new URL("../workers/schedule-poc/wrangler.jsonc", import.meta.url)));
 const receiver = readFileSync(
-  new URL("../.github/workflows/cloudflare-dispatch-test.yml", import.meta.url),
+  new URL("../.github/workflows/preopen-cloudflare.yml", import.meta.url),
   "utf8",
 );
 assert.equal(config.name, "quantlens-schedule-poc");
 assert.equal(config.workers_dev, false);
 assert.equal(config.preview_urls, false);
-assert.deepEqual(config.triggers.crons, ["*/5 * * * *"]);
+assert.deepEqual(config.triggers.crons, ["30 0 * * 1-5"]);
 assert.deepEqual(config.observability, { enabled: true, head_sampling_rate: 1 });
 assert.match(receiver, /workflow_dispatch:/);
-assert.match(receiver, /cloudflare-schedule-poc/);
+assert.match(receiver, /cloudflare-preopen/);
 
-const scheduledTime = Date.parse("2026-12-22T00:30:54Z");
+const scheduledTime = Date.parse("2026-12-23T00:30:54Z");
 const controller = { cron: config.triggers.crons[0], scheduledTime };
 const row = cronRecord(controller, scheduledTime + 469);
 assert.deepEqual(row, {
-  event: "SCHEDULE_DIAGNOSTIC",
+  event: "PREOPEN_SCHEDULE",
   source: "cloudflare",
-  cron: "*/5 * * * *",
-  nominal_at_utc: "2026-12-22T00:30:00.000Z",
-  scheduled_at_utc: "2026-12-22T00:30:54.000Z",
-  started_at_utc: "2026-12-22T00:30:54.469Z",
-  nominal_at_taipei: "2026-12-22T08:30:00.000+08:00",
-  scheduled_at_taipei: "2026-12-22T08:30:54.000+08:00",
-  started_at_taipei: "2026-12-22T08:30:54.469+08:00",
+  cron: "30 0 * * 1-5",
+  nominal_at_utc: "2026-12-23T00:30:00.000Z",
+  scheduled_at_utc: "2026-12-23T00:30:54.000Z",
+  started_at_utc: "2026-12-23T00:30:54.469Z",
+  nominal_at_taipei: "2026-12-23T08:30:00.000+08:00",
+  scheduled_at_taipei: "2026-12-23T08:30:54.000+08:00",
+  started_at_taipei: "2026-12-23T08:30:54.469+08:00",
   cron_offset_ms: 54000,
   handler_delay_ms: 469,
-  delay_ms: 469,
 });
 assert.throws(
-  () => cronRecord({ cron: "* * * * *", scheduledTime }, scheduledTime),
-  /Unsupported diagnostic cron/,
+  () => cronRecord({ cron: "*/5 * * * *", scheduledTime }, scheduledTime),
+  /Unsupported pre-open cron/,
 );
 assert.throws(() => cronRecord({ scheduledTime: undefined }, scheduledTime), TypeError);
 
@@ -50,11 +49,11 @@ const successFetch = async (url, init) => {
   );
 };
 const result = await dispatchWorkflow({ GITHUB_ACTIONS_TOKEN: "test-token" }, successFetch);
-assert.match(request.url, /cloudflare-dispatch-test\.yml\/dispatches$/);
+assert.match(request.url, /preopen-cloudflare\.yml\/dispatches$/);
 assert.equal(request.init.headers.Authorization, "Bearer test-token");
 assert.deepEqual(JSON.parse(request.init.body), {
   ref: "main",
-  inputs: { source: "cloudflare-schedule-poc" },
+  inputs: { source: "cloudflare-preopen" },
 });
 assert.equal(result.workflow_run_id, 123);
 
@@ -66,7 +65,7 @@ await runScheduled(controller, { GITHUB_ACTIONS_TOKEN: "test-token" }, {
 });
 assert.deepEqual(
   logs.map((record) => record.event),
-  ["SCHEDULE_DIAGNOSTIC", "GITHUB_WORKFLOW_DISPATCH"],
+  ["PREOPEN_SCHEDULE", "GITHUB_WORKFLOW_DISPATCH"],
 );
 await assert.rejects(
   () => dispatchWorkflow({}, successFetch),
@@ -79,4 +78,4 @@ await assert.rejects(
   ),
   /HTTP 403/,
 );
-console.log("Cloudflare schedule and dispatch tests passed");
+console.log("Cloudflare pre-open scheduler tests passed");

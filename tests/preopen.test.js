@@ -1,4 +1,5 @@
 const assert=require('node:assert/strict')
+const {readFileSync}=require('node:fs')
 const {tradingPair,parseCalendar,signals,bulletin}=require('../scripts/preopen')
 const {grade}=require('../web/ratings')
 const at=day=>Date.parse(day+'T00:30:00Z')
@@ -39,13 +40,18 @@ async function delivery(){
   await run()
   assert.match(sent[0][0],/測試/)
   assert.equal(sent[0][2],'123')
-  env.GITHUB_EVENT_NAME='schedule'
+  env.NOTIFY_MODE='scheduled'
   await run()
   assert.equal(sent.length,1)
   env.PREOPEN_ENABLED='true'
   await run()
+  assert.equal(sent[1][0],'ratings')
   assert.equal(sent[1][2],'456')
   env.GITHUB_RUN_ATTEMPT='2'
+  await run()
+  assert.equal(sent.length,2)
+  env.GITHUB_EVENT_NAME='schedule'
+  env.GITHUB_RUN_ATTEMPT='1'
   await run()
   assert.equal(sent.length,2)
   await sendTelegram('test','123:fake','456',async(url,options)=>{
@@ -90,3 +96,9 @@ async function manual(){
   assert.equal(sent.length,2)
 }
 manual().catch(e=>{console.error(e);process.exitCode=1})
+
+const scheduledWorkflow=readFileSync(new URL('../.github/workflows/preopen-cloudflare.yml',import.meta.url),'utf8')
+assert.match(scheduledWorkflow,/actions: read/)
+assert.match(scheduledWorkflow,/quantlens-preopen-scheduled/)
+assert.match(scheduledWorkflow,/Earlier scheduled run already exists/)
+assert.match(scheduledWorkflow,/NOTIFY_MODE: scheduled/)

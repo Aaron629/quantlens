@@ -1,9 +1,9 @@
-name: Cloudflare Schedule POC
+name: Cloudflare Pre-open Scheduler
 on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'Start or stop the isolated schedule diagnostic'
+        description: 'Start or stop the Cloudflare pre-open schedule'
         required: true
         type: choice
         default: start
@@ -11,10 +11,10 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: quantlens-cloudflare-schedule-poc
+  group: quantlens-cloudflare-preopen-scheduler
   cancel-in-progress: false
 jobs:
-  deploy-poc:
+  deploy-scheduler:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -30,7 +30,7 @@ jobs:
           latest=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
           [[ "$latest" == "$GITHUB_SHA" ]] || exit 1
       - run: node tests/schedule-poc.test.mjs
-      - name: Start or stop the isolated Worker
+      - name: Start or stop the pre-open scheduler
         env:
           MODE: ${{ inputs.mode }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
