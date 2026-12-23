@@ -1,5 +1,6 @@
 const assert=require('node:assert/strict')
 const {readFileSync}=require('node:fs')
+const {join}=require('node:path')
 const {tradingPair,parseCalendar,signals,bulletin}=require('../scripts/preopen')
 const {grade}=require('../web/ratings')
 const at=day=>Date.parse(day+'T00:30:00Z')
@@ -97,7 +98,7 @@ async function manual(){
 }
 manual().catch(e=>{console.error(e);process.exitCode=1})
 
-const scheduledWorkflow=readFileSync(new URL('../.github/workflows/preopen-cloudflare.yml',import.meta.url),'utf8')
+const scheduledWorkflow=readFileSync(join(__dirname,'../.github/workflows/preopen-cloudflare.yml'),'utf8')
 assert.match(scheduledWorkflow,/actions: read/)
 assert.match(scheduledWorkflow,/quantlens-preopen-scheduled/)
 assert.match(scheduledWorkflow,/Earlier scheduled run already exists/)
