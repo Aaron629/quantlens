@@ -279,10 +279,17 @@ GitHub Actions 的 QuantLens checks 使用同一份 ci.yml。PR 執行 Ruff、py
 
 ### Cloudflare 排程 POC（quant-261222-005）
 
-新增獨立的 `quantlens-schedule-poc` Worker，設定 UTC 每五分鐘觸發。僅記錄 Cloudflare 提供的預定時間、實際進入 handler 的 UTC/台北時間與 `delay_ms`；不存取行情、不打 GitHub API、不發 Telegram、不使用通知憑證，也不開放 HTTP 網址。既有 `quantlens-dev` 網站設定與正式排程不變。
+新增獨立的 `quantlens-schedule-poc` Worker，設定 UTC 每五分鐘觸發。初版僅記錄 Cloudflare 提供的排定時間與實際進入 handler 的時間，不存取行情、不打 GitHub API、不發 Telegram，也不開放 HTTP 網址。實測三個連續時槽均在分鐘第 54 秒排定，handler 約 400–469 ms 後開始；後續將理論 Cron 分鐘、Cloudflare 排定時間與 handler 延遲分開記錄。既有 `quantlens-dev` 網站設定與正式排程不變。
 
 - 本機：`node tests/schedule-poc.test.mjs`；打包預演：`npx --yes wrangler@4.86.0 deploy --dry-run --config workers/schedule-poc/wrangler.jsonc`。
 - 經審核合併後，至 Actions → Cloudflare Schedule POC → Run workflow，選 `main` 與 `start`，才會部署獨立 Worker（使用既有 DEV Cloudflare Secrets；若權限不足先確認範圍，不擴權）。不隨 main push 部署 POC。
-- 到 Cloudflare Dashboard → Workers & Pages → quantlens-schedule-poc → Observability 查看 `SCHEDULE_DIAGNOSTIC`，比對各筆 `scheduled_at_taipei`、`started_at_taipei` 與 `delay_ms`。Cron 變更最多可能需約 15 分鐘傳播，從確認生效後計數。初步驗收目標：至少 3 個連續五分鐘時槽均有紀錄，每筆延遲 0–60 秒；缺漏或異常延遲據實記錄，這不是 SLA。
+- 到 Cloudflare Dashboard → Workers & Pages → quantlens-schedule-poc → Observability 查看 `SCHEDULE_DIAGNOSTIC`，比對 `nominal_at_taipei`、`scheduled_at_taipei`、`started_at_taipei`、`cron_offset_ms` 與 `handler_delay_ms`。Cron 變更最多可能需約 15 分鐘傳播，從確認生效後計數。初步驗收目標：至少 3 個連續五分鐘時槽均有紀錄；缺漏或異常延遲據實記錄，這不是 SLA。
 - 驗證完成或無需繼續時，從同一 GitHub workflow 手動選 `stop`，將此 Worker 的 Cron 設為空陣列；確認 Cloudflare Trigger 已移除。不要在停止後再次執行 start，除非需要新測試。既有 GitHub Schedule Diagnostic 也應另行停用或移除。
 - 下一階段待確認 POC 才接 GitHub workflow_dispatch 並設計正式通知冪等性及時間窗；本次不建立或傳送任何新憑證。
+
+
+### Cloudflare 外部 Dispatch 診斷（quant-261222-006）
+
+在既有隔離 Worker 加入 GitHub workflow dispatch，Worker 程式將 API 目標固定為 `.github/workflows/cloudflare-dispatch-test.yml`。接收 workflow 僅記錄 event、source 與 UTC 收件時間，不抓行情、不讀 Telegram Secrets、不發通知。Worker 使用 Cloudflare Secret `GITHUB_ACTIONS_TOKEN` 呼叫 GitHub API；Token 不得放入 Wrangler 設定或 Git。
+
+建立 fine-grained personal access token 時只選 `Aaron629/quantlens`，Repository permissions 僅給 Actions: Read and write。到 Cloudflare Dashboard 的 `quantlens-schedule-poc` → Settings → Variables and Secrets 新增 Secret `GITHUB_ACTIONS_TOKEN`。完成後才合併並從 Cloudflare Schedule POC 手動選 `start` 重新部署。驗收一筆自動執行的 Cloudflare Dispatch Diagnostic，確認 source 為 `cloudflare-schedule-poc`；隨即在 Cloudflare Schedule POC 選 `stop`，避免每五分鐘持續消耗 Actions。`Actions: Read and write` 是 repository 層級權限，GitHub 無法把 Token 再限縮至單一 workflow；本階段靠 Worker 寫死診斷 endpoint 隔離正式流程。因此 Token 必須只選單一 repository、設定短效期並妥善保存在 Cloudflare Secret。正式切換另開任務。

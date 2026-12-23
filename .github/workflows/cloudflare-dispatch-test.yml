@@ -1,0 +1,30 @@
+name: Cloudflare Dispatch Diagnostic
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: 'Dispatch source for the isolated diagnostic'
+        required: true
+        type: choice
+        default: manual
+        options:
+          - manual
+          - cloudflare-schedule-poc
+permissions:
+  contents: read
+concurrency:
+  group: quantlens-cloudflare-dispatch-diagnostic
+  cancel-in-progress: false
+jobs:
+  record-dispatch:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Record isolated dispatch
+        env:
+          DISPATCH_SOURCE: ${{ inputs.source }}
+        run: |
+          echo "event=$GITHUB_EVENT_NAME"
+          echo "source=$DISPATCH_SOURCE"
+          echo "received_at_utc=$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
