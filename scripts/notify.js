@@ -8,7 +8,7 @@ async function sendTelegram(text,token,chat,request=fetch){
   })
   if(!response.ok||!(await response.json()).ok) throw Error('Telegram 拒絕通知')
 }
-async function notify(env,send=sendTelegram,build=bulletin,trial=preview){
+async function notify(env,send=sendTelegram,build=bulletin,trial=preview,clock=Date.now){
   if(env.GITHUB_REF!=='refs/heads/main'||env.GITHUB_EVENT_NAME!=='workflow_dispatch') return
   const mode=env.NOTIFY_MODE||'uat'
   if(mode==='scheduled'){
@@ -18,7 +18,13 @@ async function notify(env,send=sendTelegram,build=bulletin,trial=preview){
     else console.log('休市、非通知時段或無符合標的，略過通知。')
     return
   }
-  if(mode==='check'||mode==='preview'){
+  if(mode==='scheduled-test'){
+    if(env.GITHUB_RUN_ATTEMPT!=='1') return
+    const now=clock()
+    if(now<Date.parse('2026-12-24T09:45:00Z')||now>=Date.parse('2026-12-24T10:15:00Z'))
+      throw Error('限時排程驗收已過期')
+  }
+  if(mode==='check'||mode==='preview'||mode==='scheduled-test'){
     const missing=['TELEGRAM_BOT_TOKEN','TELEGRAM_CHAT_ID'].filter(key=>!env[key])
     if(env.PREOPEN_ENABLED!=='true') missing.push('PREOPEN_ENABLED=true')
     if(missing.length){
@@ -27,7 +33,9 @@ async function notify(env,send=sendTelegram,build=bulletin,trial=preview){
     }
     const text=mode==='check'
       ? '【測試】QuantLens 正式設定檢查｜排程開關已啟用，正式 Telegram 通道可用。此訊息由手動測試發送。'
-      : await trial()
+      : mode==='scheduled-test'
+        ? (await trial()).replace('手動試跑，非定時推播或下單指令。','Cloudflare 自動排程驗收，非正式盤前推播或下單指令。')
+        : await trial()
     await send(text,env.TELEGRAM_BOT_TOKEN,env.TELEGRAM_CHAT_ID)
     if(require.main===module) console.log('正式排程開關已啟用，Telegram 已接受測試訊息。')
     return
