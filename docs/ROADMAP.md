@@ -48,3 +48,5 @@ quant-261224-002：移除限時驗收專用 Cron 及程式邏輯，回復唯一�
 quant-261224-003：完成 [資料湖架構及 Bronze／Silver 契約設計](DATA_PLATFORM.md)。沿用本機 JSON 原始擷取並規劃 Delta 表；現有通知流程維持不變。2B：實作本機 Bronze Delta 匯入、內容去重及修訂保留，使用合成樣本驗證，不建立雲端資源。QL-004 尚未完成。
 
 quant-261224-004：2B 本機 Bronze Delta 匯入已實作。CLI 支援既有 JSON 單檔或多檔、固定契約、SHA-256、MERGE、讀回、重跑與修訂回復驗證；本機 Ruff 及 21 項 pytest 通過，尚未驗證真實行情。下一任務 2C：Silver 日線轉換與 merge。自動擷取整合留在 2D，正式排程不變。
+
+quant-261224-005：2C 本機 Silver 個股日線轉換與 Delta merge 已實作。先驗證整批 OHLC、量與同股日時間衝突；無交易列留在 Bronze，TAIEX 待獨立表。合成樣本通過 Ruff 與 30 項 pytest；待 PR 審核及 CI。下一步 2D 對帳既有行情、處理增量擷取與完整性驗證。
