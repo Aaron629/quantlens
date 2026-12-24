@@ -7,7 +7,10 @@ authors = [
     { name = "Aaron Hsu", email = "aaronhsu629@gmail.com" }
 ]
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "deltalake>=1.7.0",
+    "pyarrow>=27.0.0",
+]
 
 [project.scripts]
 quantlens = "quantlens:main"
