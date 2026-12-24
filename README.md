@@ -322,6 +322,12 @@ GitHub Actions 的 QuantLens checks 使用同一份 ci.yml。PR 執行 Ruff、py
 
 2026-12-24 驗收通過：台北 17:45:20 Cloudflare scheduled event，17:45:21 GitHub Actions 建立 run，17:45:38 Telegram API 接受測試訊息；使用者確認手機收到。詳見 [Run 51558528311](https://github.com/Aaron629/quantlens/actions/runs/51558528311)。移除限時測試 Cron、source、通知模式及專用測試，恢復正式 08:30（UTC 00:30）唯一 Cron、原盤前時段和交易日／零訊號規則。合併後需手動 start 重新部署；下一交易日確認正式模式。驗收的是自動整合試跑，不等同正式盤前模式已實測。
 
+## Silver 個股日線（quant-261224-005）
+
+先匯入 Bronze，再執行 `uv run --locked python -m quantlens.silver`。預設讀取 `data/lake/bronze/raw_stock_prices/`，輸出至 `data/lake/silver/stock_daily_prices/`；本機測試可用 `--bronze`、`--silver` 指定目錄。沿用既有 `deltalake` 與 `pyarrow`，沒有新增相依。
+
+輸入的所有 capture 先完成檢查，才以一筆 Delta 交易發佈 Silver；相同股日保留最新觀測時間，舊 capture 不能覆蓋新版，同時間不同內容會報錯。完全為零的無交易列留在 Bronze，不寫入 Silver；TAIEX 留待獨立指數表。`adjusted_close` 保持 null，不能將原始收盤價視作還原價。此流程只支援本機單寫入者，尚未與即時擷取或通知串接；Bronze 與 Silver 之間沒有跨表原子提交。合成樣本驗證：`uv run --locked ruff check .`、`uv run --locked pytest -q`。
+
 ## Bronze Delta 匯入（quant-261224-004）
 
 在專案根目錄執行 `uv sync --locked`。新增 `deltalake`（delta-rs 讀寫與 MERGE）及 `pyarrow`（明確欄位型別與表格資料交換），版本由 uv.lock 鎖定。無需 Spark。
