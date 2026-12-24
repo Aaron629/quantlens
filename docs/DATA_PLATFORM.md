@@ -1,6 +1,6 @@
 # Phase 2 — 本機資料湖（QL-004）
 
-決策日期：2026-12-24；任務 quant-261224-003。狀態：設計，尚未實作。延續 README 第 4、6 節的本機 Delta Lake 研究線，不改動現行 DEV 網站、盤前通知及裝置本機交易帳本。
+決策日期：2026-12-24；任務 quant-261224-003。狀態：2A 設計及 2B 本機 Bronze 匯入已實作，Silver 尚未實作。延續 README 第 4、6 節的本機 Delta Lake 研究線，不改動現行 DEV 網站、盤前通知及裝置本機交易帳本。
 
 ## 1. 儲存架構決策
 
@@ -80,7 +80,7 @@ FinMind API
 | 順序 | 任務 | 驗收 |
 | --- | --- | --- |
 | 2A | 本文件定義儲存架構及契約 | 需求、範圍、界線與驗收條件完成審查 |
-| 2B | Bronze Delta 匯入 CLI | 使用固定合成 JSON envelope，寫入與讀回 raw_response、hash 與欄位；同檔重跑一列、修訂保留兩列、A→B→A 回復次序及損毀輸入拒絕；確認版本鎖定及本機重現 |
+| 2B（已實作） | Bronze Delta 匯入 CLI | 使用固定合成 JSON envelope，寫入與讀回 raw_response、hash 與欄位；同檔重跑一列、修訂保留兩列、A→B→A 回復次序及損毀輸入拒絕；確認版本鎖定及本機重現 |
 | 2C | Silver 日線轉換與 merge | 合成樣本驗證欄位型別、唯一鍵、無交易列、舊值防覆寫及衝突處理；核對 Bronze/Silver 計數 |
 | 2D | 歷史回補及增量更新 | 先一檔真實行情與已存在快照對帳（如能存取）；擴大至 36 檔、TAIEX、動態名單，依完整性驗證後才前進；記錄延遲、缺少日期與重跑結果 |
 | 2E | Gold 與消費端 | 定義資料截止日、策略版本、訊號史及快照；離線回測與現行結果比對，再單獨評估切換通知流程 |
@@ -92,3 +92,7 @@ FinMind API
 GitHub Actions runner 為暫時性環境，不能把 runner 的本機資料視為持久資料湖。將來若需要跨裝置的私有持久儲存，再評估 Cloudflare R2 等 S3 相容物件儲存：先核對當時的費率、免費額度、資料授權、讀寫權限與 Delta 交易日誌的提交／並行安全相容性，必要時採單寫入者加版本化快照，而非直接移植本機路徑。Databricks／Unity Catalog 屬後續選項，現階段不建立雲端 Bucket、不部署新服務、不改排程、不變更憑證。
 
 參考：[delta-rs 寫入](https://delta-io.github.io/delta-rs/usage/writing/)、[DuckDB Delta extension](https://duckdb.org/docs/stable/core_extensions/delta.html)、[R2 S3 相容性](https://developers.cloudflare.com/r2/api/s3/api/)、[R2 定價](https://developers.cloudflare.com/r2/pricing/)。
+
+## 6. 2B 實作紀錄（quant-261224-004）
+
+以 `python -m quantlens.bronze` 匯入既有 FinMind JSON 檔案，預設存於上列 Bronze Delta 路徑。使用 deltalake 1.7.0、pyarrow 27.0.0（uv.lock 鎖定）。先驗證整批 envelope，再以單表交易插入、條件 merge；完全相同 envelope 不寫新版本。可用 DeltaTable reader 讀回，不直接讀 Parquet glob。raw JSON 擷取行為保持原樣，需在同區間覆寫之前匯入以保存歷次 capture；自動接入 ingestion 在 2D 處理。僅支援本機單寫入者；不宣稱可並行寫入或重建所有觀測時點。測試使用合成樣本，未使用真實行情。

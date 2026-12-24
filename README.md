@@ -135,7 +135,7 @@ P0：公司主檔、每日開高低收量（OHLCV）、公司行動、調整後�
 - [x] QL-001 專案初始化：檢查現有儲存庫與工具。若尚未初始化 uv Python 套件，則進行初始化，並補齊 README、忽略規則及最小基本測試。驗證套件匯入與測試。保留既有成果，避免覆寫。
 - [x] QL-002 資料來源研究：驗證 FinMind 存取方式及價格調整的定義，記錄限制與備援方案。程式碼不得包含憑證。
 - [x] QL-003 歷史資料擷取：取得 2330 的每日資料，初期以可取得的 2016 年起資料為目標。保存原始回應，測試使用測試樣本。驗證重跑及錯誤處理。
-- [ ] QL-004 本機資料湖：寫入 Bronze／Silver Delta 資料，使用 DuckDB 或 delta-rs 讀取，確認重跑具冪等性，並執行結構與品質檢查。Phase 2A 儲存架構與契約見 [DATA_PLATFORM.md](docs/DATA_PLATFORM.md)；下一任務 2B 為本機 Bronze Delta 實作。
+- [ ] QL-004 本機資料湖：寫入 Bronze／Silver Delta 資料，使用 DuckDB 或 delta-rs 讀取，確認重跑具冪等性，並執行結構與品質檢查。Phase 2A 儲存架構與契約見 [DATA_PLATFORM.md](docs/DATA_PLATFORM.md)；2B 本機 Bronze Delta 匯入已實作，下一任務 2C 為 Silver 日線標準化與 merge。
 - [ ] QL-005 探索性資料分析：檢查涵蓋範圍、缺漏、公司行動，以及價格和報酬的分布。
 - [ ] QL-006 特徵與標籤：實作僅使用當時可取得資訊的特徵函式、依交易行事曆建立標籤，並測試是否有資料洩漏。
 - [ ] QL-007 基準模型：依時間順序切分資料，計算 DummyClassifier 評估指標。
@@ -321,3 +321,16 @@ GitHub Actions 的 QuantLens checks 使用同一份 ci.yml。PR 執行 Ruff、py
 ### 限時驗收完成與清理（quant-261224-002）
 
 2026-12-24 驗收通過：台北 17:45:20 Cloudflare scheduled event，17:45:21 GitHub Actions 建立 run，17:45:38 Telegram API 接受測試訊息；使用者確認手機收到。詳見 [Run 51558528311](https://github.com/Aaron629/quantlens/actions/runs/51558528311)。移除限時測試 Cron、source、通知模式及專用測試，恢復正式 08:30（UTC 00:30）唯一 Cron、原盤前時段和交易日／零訊號規則。合併後需手動 start 重新部署；下一交易日確認正式模式。驗收的是自動整合試跑，不等同正式盤前模式已實測。
+
+## Bronze Delta 匯入（quant-261224-004）
+
+在專案根目錄執行 `uv sync --locked`。新增 `deltalake`（delta-rs 讀寫與 MERGE）及 `pyarrow`（明確欄位型別與表格資料交換），版本由 uv.lock 鎖定。無需 Spark。
+
+```sh
+uv run --locked python -m quantlens.bronze data/bronze/finmind/2330_2016-01-01_2026-11-30.json
+uv run --locked python -m quantlens.bronze data/bronze/finmind/*.json
+```
+
+以上輸入須先存在；預設輸出 `data/lake/bronze/raw_stock_prices/`，可用 `--table` 指定另一個本機目錄。先驗證全部檔案再寫入；輸出僅有 input_files、inserted、updated、unchanged 計數（後三項按唯一 capture 計）。相同查詢及原始文字的 SHA-256 一致時不新增列；同一 envelope 重跑連 Delta 版本也不變。不同回應保留修訂，後續相同回應重新出現時只更新 latest_observed_at。檔案內 raw_response 原樣保存。
+
+目前是手動匯入、單寫入者的本機研究流程。若要保留每次擷取版本，請在既有 FinMind JSON 被下一次同區間擷取覆寫前先匯入；Phase 2D 再整合自動擷取與增量管線。不要同時執行兩次匯入、不要上傳本機資料表。未做真實行情覆蓋、Silver 或正式通知切換。離線驗證：`uv run --locked ruff check .`、`uv run --locked pytest -q`。
