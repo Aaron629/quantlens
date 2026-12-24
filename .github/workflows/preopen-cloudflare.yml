@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   notify:
-    if: github.ref == 'refs/heads/main' && inputs.source == 'cloudflare-preopen' && vars.PREOPEN_ENABLED == 'true'
+    if: github.ref == 'refs/heads/main' && (inputs.source == 'cloudflare-preopen' || inputs.source == 'cloudflare-preopen-test') && vars.PREOPEN_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -39,7 +39,7 @@ jobs:
       - name: Send pre-open ratings
         if: steps.dedupe.outputs.send == 'true'
         env:
-          NOTIFY_MODE: scheduled
+          NOTIFY_MODE: ${{ inputs.source == 'cloudflare-preopen-test' && 'scheduled-test' || 'scheduled' }}
           PREOPEN_ENABLED: ${{ vars.PREOPEN_ENABLED }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
