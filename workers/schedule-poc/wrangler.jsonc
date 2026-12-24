@@ -6,8 +6,7 @@
   "preview_urls": false,
   "triggers": {
     "crons": [
-      "30 0 * * 1-5",
-      "45 9 24 12 *"
+      "30 0 * * 1-5"
     ]
   },
   "observability": {

@@ -1,7 +1,4 @@
 const CRON_EXPRESSION = "30 0 * * 1-5";
-const TEST_CRON = "45 9 24 12 *";
-const TEST_DATE = "2026-12-24";
-const TEST_SOURCE = "cloudflare-preopen-test";
 const MINUTE_MS = 60 * 1000;
 const DISPATCH_URL = "https://api.github.com/repos/Aaron629/quantlens/actions/workflows/preopen-cloudflare.yml/dispatches";
 
@@ -12,7 +9,7 @@ export function cronRecord(controller, now = Date.now()) {
   if (!Number.isFinite(scheduled) || !Number.isFinite(now)) {
     throw new TypeError("Invalid scheduled or execution timestamp");
   }
-  if (controller.cron !== CRON_EXPRESSION && controller.cron !== TEST_CRON) {
+  if (controller.cron !== CRON_EXPRESSION) {
     throw new TypeError(`Unsupported pre-open cron: ${controller.cron}`);
   }
 
@@ -33,7 +30,7 @@ export function cronRecord(controller, now = Date.now()) {
   };
 }
 
-export async function dispatchWorkflow(env, fetchImpl = fetch, source = "cloudflare-preopen") {
+export async function dispatchWorkflow(env, fetchImpl = fetch) {
   if (!env?.GITHUB_ACTIONS_TOKEN) {
     throw new TypeError("Missing GITHUB_ACTIONS_TOKEN Worker secret");
   }
@@ -49,7 +46,7 @@ export async function dispatchWorkflow(env, fetchImpl = fetch, source = "cloudfl
     },
     body: JSON.stringify({
       ref: "main",
-      inputs: { source },
+      inputs: { source: "cloudflare-preopen" },
     }),
   });
 
@@ -70,7 +67,6 @@ export async function dispatchWorkflow(env, fetchImpl = fetch, source = "cloudfl
     event: "GITHUB_WORKFLOW_DISPATCH",
     source: "cloudflare",
     workflow: "preopen-cloudflare.yml",
-    dispatch_source: source,
     ref: "main",
     status: response.status,
     workflow_run_id: payload.workflow_run_id ?? null,
@@ -83,13 +79,7 @@ export async function runScheduled(controller, env, options = {}) {
   const fetchImpl = options.fetchImpl ?? fetch;
   const log = options.log ?? console.log;
   log(cronRecord(controller, now));
-  const test = controller.cron === TEST_CRON;
-  if (test && (new Date(controller.scheduledTime).toISOString().slice(0, 10) !== TEST_DATE ||
-      now < Date.parse(TEST_DATE + "T09:45:00Z") || now >= Date.parse(TEST_DATE + "T10:15:00Z"))) {
-    log({ event: "PREOPEN_TEST_SKIPPED", reason: "expired or outside test window" });
-    return null;
-  }
-  const dispatched = await dispatchWorkflow(env, fetchImpl, test ? TEST_SOURCE : "cloudflare-preopen");
+  const dispatched = await dispatchWorkflow(env, fetchImpl);
   log(dispatched);
   return dispatched;
 }

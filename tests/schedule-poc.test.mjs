@@ -10,7 +10,7 @@ const receiver = readFileSync(
 assert.equal(config.name, "quantlens-schedule-poc");
 assert.equal(config.workers_dev, false);
 assert.equal(config.preview_urls, false);
-assert.deepEqual(config.triggers.crons, ["30 0 * * 1-5", "45 9 24 12 *"]);
+assert.deepEqual(config.triggers.crons, ["30 0 * * 1-5"]);
 assert.deepEqual(config.observability, { enabled: true, head_sampling_rate: 1 });
 assert.match(receiver, /workflow_dispatch:/);
 assert.match(receiver, /cloudflare-preopen/);
@@ -78,18 +78,4 @@ await assert.rejects(
   ),
   /HTTP 403/,
 );
-const testAt = Date.parse("2026-12-24T09:45:54Z");
-const testController = { cron: config.triggers.crons[1], scheduledTime: testAt };
-await runScheduled(testController, { GITHUB_ACTIONS_TOKEN: "test-token" }, {
-  now: testAt + 400, fetchImpl: successFetch, log: () => {},
-});
-assert.equal(JSON.parse(request.init.body).inputs.source, "cloudflare-preopen-test");
-const noDispatch = () => assert.fail("Expired test must not dispatch");
-assert.equal(await runScheduled(testController, {}, {
-  now: testAt + 1800000, fetchImpl: noDispatch, log: () => {},
-}), null);
-const nextYear = Date.parse("2027-12-24T09:45:54Z");
-assert.equal(await runScheduled({ ...testController, scheduledTime: nextYear }, {}, {
-  now: nextYear + 400, fetchImpl: noDispatch, log: () => {},
-}), null);
 console.log("Cloudflare pre-open scheduler tests passed");

@@ -102,21 +102,4 @@ const scheduledWorkflow=readFileSync(join(__dirname,'../.github/workflows/preope
 assert.match(scheduledWorkflow,/actions: read/)
 assert.match(scheduledWorkflow,/quantlens-preopen-scheduled/)
 assert.match(scheduledWorkflow,/Earlier scheduled run already exists/)
-assert.match(scheduledWorkflow,/NOTIFY_MODE:.*scheduled-test.*scheduled/)
-
-async function scheduledTest(){
-  const env={GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_REF:'refs/heads/main',
-    GITHUB_RUN_ATTEMPT:'1',PREOPEN_ENABLED:'true',NOTIFY_MODE:'scheduled-test',
-    TELEGRAM_BOT_TOKEN:'123:fake',TELEGRAM_CHAT_ID:'456'}
-  const sent=[]
-  const run=(time)=>notify(env,(...args)=>sent.push(args),assert.fail,async()=> '【測試】行情\n手動試跑，非定時推播或下單指令。',()=>Date.parse(time))
-  await run('2026-12-24T09:45:00Z')
-  assert.match(sent[0][0],/Cloudflare 自動排程驗收/)
-  assert.equal(sent[0][2],'456')
-  await assert.rejects(run('2026-12-24T10:15:00Z'),/過期/)
-  await assert.rejects(run('2027-12-24T09:45:00Z'),/過期/)
-  env.GITHUB_RUN_ATTEMPT='2'
-  await run('2026-12-24T09:46:00Z')
-  assert.equal(sent.length,1)
-}
-scheduledTest().catch(e=>{console.error(e);process.exitCode=1})
+assert.match(scheduledWorkflow,/NOTIFY_MODE: scheduled/)

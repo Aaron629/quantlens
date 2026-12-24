@@ -316,3 +316,8 @@ GitHub Actions 的 QuantLens checks 使用同一份 ci.yml。PR 執行 Ruff、py
 ### 正式排程限時整合驗收（quant-261224-001）
 
 保留正式工作日 08:30 Cron；追加 2026-12-24 台北 17:45（UTC 09:45）單次驗收 Cron。Worker 僅在當日 17:45–18:14 接受測試觸發，使用正式接收 workflow、正式 Telegram 通道及標示【測試】的盤後試跑（即使零檔也發送），不放寬正式盤前時段，其他年份不 dispatch。測試重跑不送。此測試不是盤前正式通知。合併後需手動 start 部署；確認 Worker 日誌、GitHub run 與手機訊息後，移除測試 Cron 和限時邏輯，再重新部署。若錯過時間窗，須另行安排新驗收時段。
+
+
+### 限時驗收完成與清理（quant-261224-002）
+
+2026-12-24 驗收通過：台北 17:45:20 Cloudflare scheduled event，17:45:21 GitHub Actions 建立 run，17:45:38 Telegram API 接受測試訊息；使用者確認手機收到。詳見 [Run 51558528311](https://github.com/Aaron629/quantlens/actions/runs/51558528311)。移除限時測試 Cron、source、通知模式及專用測試，恢復正式 08:30（UTC 00:30）唯一 Cron、原盤前時段和交易日／零訊號規則。合併後需手動 start 重新部署；下一交易日確認正式模式。驗收的是自動整合試跑，不等同正式盤前模式已實測。
