@@ -47,12 +47,13 @@ FinMind API
 | request_json | string；排序鍵的規範化 JSON，排除憑證 |
 | raw_response | string；原本 envelope 中的回應文字，不重新格式化 |
 | raw_sha256 | string；原始回應文字 UTF-8 bytes 的 SHA-256 |
-| ingested_at | timestamp UTC；來源 envelope 的擷取時間 |
+| ingested_at | timestamp UTC；首次寫入時來源 envelope 的擷取時間 |
+| latest_observed_at | timestamp UTC；同 capture 最新已知擷取時間 |
 | schema_version | int；本表契約初始版本 1 |
 | source_schema_version | int；來源 envelope 版本 |
 | row_count | int；由成功回應解析得出 |
 
-完全相同 capture_id 的重跑不新增資料列，保留首次寫入時的擷取時間；同查詢不同回應內容新增 capture。ingested_at 不代表資料首次公開時間。失敗回應、損毀 envelope、未識別結構、含憑證參數或不一致 row_count 不得寫成有效 capture；記錄非敏感錯誤原因與失敗狀態。需要監控每次擷取嘗試時另建執行紀錄，不以重複寫入 Bronze 代替。
+完全相同 capture_id 的重跑不新增資料列，保留首次寫入時的擷取時間；以 max 更新 latest_observed_at，相同 envelope 重跑不改變內容或時間。同查詢不同回應內容新增 capture。若來源內容由 A 修訂成 B 又回復 A，A 的最新觀測時間保留回復順序；完整觀測沿革日後另設紀錄，不宣稱 capture 表可重建任意歷史時點。ingested_at 不代表資料首次公開時間。失敗回應、損毀 envelope、未識別結構、含憑證參數或不一致 row_count 不得寫成有效 capture；記錄非敏感錯誤原因與失敗狀態。需要監控每次擷取嘗試時另建執行紀錄，不以重複寫入 Bronze 代替。
 
 ## 3. Silver 資料契約 v1
 
@@ -66,11 +67,11 @@ FinMind API
 | volume | int64；非負、整數 |
 | adjusted_close | nullable double；沒有已驗證還原價就留 null |
 | source | string |
-| ingested_at | timestamp UTC |
+| ingested_at | timestamp UTC；本次有效來源觀測時間 |
 | capture_id | string；指向來源 Bronze capture |
 
 - 檢查股票代碼、請求日期範圍、日期有效性、OHLC 關係、價格及成交量。全零無交易 sentinel 以顯式品質狀態記錄、保留於 Bronze，不偽造成交易日線；其他不合格列阻止該批發布，避免靜默丟列。上市櫃行事曆與停牌等完整性規則後續補齊。
-- 批次內完全重複列可去重；同一股日且值衝突而無明確修訂順序時拒絕發布。更新採 merge/upsert，依來源擷取時間選擇較新有效資料；同時間衝突拒絕，不容許舊 capture 覆蓋新值。相同資料重跑不得形成重複鍵或改變業務資料。
+- 批次內完全重複列可去重；同一股日且值衝突而無明確修訂順序時拒絕發布。更新採 merge/upsert，依 Bronze latest_observed_at 選擇較新有效資料；同時間衝突拒絕，不容許舊 capture 覆蓋新值。相同資料重跑不得形成重複鍵或改變業務資料。
 - TAIEX 不混入個股表，後續獨立定義指數契約。未取得公司行動時不使用原始收盤價冒充還原報酬；使用歷史最新修訂表不能宣稱已達 point-in-time 正確性。後續 Gold 必須限制在當時可得資料，明確記錄來源版本、公開時間與特徵截止日。
 - Delta 交易以單表提交為範圍，不假設跨 Bronze／Silver 原子性。V1 單寫入者；後續消費端讀經驗證的版本清單／完成標記，失敗時保留上次已發布版本。
 
@@ -79,7 +80,7 @@ FinMind API
 | 順序 | 任務 | 驗收 |
 | --- | --- | --- |
 | 2A | 本文件定義儲存架構及契約 | 需求、範圍、界線與驗收條件完成審查 |
-| 2B | Bronze Delta 匯入 CLI | 使用固定合成 JSON envelope，寫入與讀回 raw_response、hash 與欄位；同檔重跑一列、修訂保留兩列、損毀輸入拒絕；確認版本鎖定及本機重現 |
+| 2B | Bronze Delta 匯入 CLI | 使用固定合成 JSON envelope，寫入與讀回 raw_response、hash 與欄位；同檔重跑一列、修訂保留兩列、A→B→A 回復次序及損毀輸入拒絕；確認版本鎖定及本機重現 |
 | 2C | Silver 日線轉換與 merge | 合成樣本驗證欄位型別、唯一鍵、無交易列、舊值防覆寫及衝突處理；核對 Bronze/Silver 計數 |
 | 2D | 歷史回補及增量更新 | 先一檔真實行情與已存在快照對帳（如能存取）；擴大至 36 檔、TAIEX、動態名單，依完整性驗證後才前進；記錄延遲、缺少日期與重跑結果 |
 | 2E | Gold 與消費端 | 定義資料截止日、策略版本、訊號史及快照；離線回測與現行結果比對，再單獨評估切換通知流程 |
