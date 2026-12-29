@@ -39,8 +39,17 @@ jobs:
       - name: Send pre-open ratings
         if: steps.dedupe.outputs.send == 'true'
         env:
+          SIGNAL_SNAPSHOT_PATH: signal-snapshot.json
           NOTIFY_MODE: scheduled
           PREOPEN_ENABLED: ${{ vars.PREOPEN_ENABLED }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: node scripts/notify.js
+      - name: Preserve signal snapshot for review
+        if: steps.dedupe.outputs.send == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: preopen-signal-${{ github.run_id }}
+          path: signal-snapshot.json
+          if-no-files-found: ignore
+          retention-days: 90

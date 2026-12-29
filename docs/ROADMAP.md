@@ -50,3 +50,5 @@ quant-261224-003：完成 [資料湖架構及 Bronze／Silver 契約設計](DATA
 quant-261224-004：2B 本機 Bronze Delta 匯入已實作。CLI 支援既有 JSON 單檔或多檔、固定契約、SHA-256、MERGE、讀回、重跑與修訂回復驗證；本機 Ruff 及 21 項 pytest 通過，尚未驗證真實行情。下一任務 2C：Silver 日線轉換與 merge。自動擷取整合留在 2D，正式排程不變。
 
 quant-261224-005：2C 本機 Silver 個股日線轉換與 Delta merge 已實作。先驗證整批 OHLC、量與同股日時間衝突；無交易列留在 Bronze，TAIEX 待獨立表。合成樣本通過 Ruff 與 30 項 pytest；待 PR 審核及 CI。下一步 2D 對帳既有行情、處理增量擷取與完整性驗證。
+
+quant-261229-001：盤前訊號加入逐檔基準收盤價、日漲跌幅與成交量；正式排程輸出同源 JSON 快照，透過 GitHub Actions artifact 保留 90 天。以合成資料驗證訊息與快照一致、重跑不覆寫；待 PR CI、合併後下一次正式排程驗收。長期績效儲存與實際持股資料整合另立任務。

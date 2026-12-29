@@ -340,3 +340,7 @@ uv run --locked python -m quantlens.bronze data/bronze/finmind/*.json
 以上輸入須先存在；預設輸出 `data/lake/bronze/raw_stock_prices/`，可用 `--table` 指定另一個本機目錄。先驗證全部檔案再寫入；輸出僅有 input_files、inserted、updated、unchanged 計數（後三項按唯一 capture 計）。相同查詢及原始文字的 SHA-256 一致時不新增列；同一 envelope 重跑連 Delta 版本也不變。不同回應保留修訂，後續相同回應重新出現時只更新 latest_observed_at。檔案內 raw_response 原樣保存。
 
 目前是手動匯入、單寫入者的本機研究流程。若要保留每次擷取版本，請在既有 FinMind JSON 被下一次同區間擷取覆寫前先匯入；Phase 2D 再整合自動擷取與增量管線。不要同時執行兩次匯入、不要上傳本機資料表。未做真實行情覆蓋、Silver 或正式通知切換。離線驗證：`uv run --locked ruff check .`、`uv run --locked pytest -q`。
+
+## 盤前訊號快照（quant-261229-001）
+
+正式盤前通知以最近已完成交易日為基準，逐檔列出分數、原始收盤價、單日漲跌幅及成交張數。排程只對實際入選名單輸出 schema_version=1 的 JSON 快照，包含策略版本、基準日、股票代碼、評分及基準行情；同一份物件產生 Telegram 文字。GitHub Actions artifact 以 run ID 命名、保留 90 天，供短期回查；尚非永久績效資料庫。快照不含個人交易紀錄，不代表成交價、還原價或即時報價。後續建立長期持久化與 5／20／60 交易日追蹤時，應先處理留存期限與交易日計算。
