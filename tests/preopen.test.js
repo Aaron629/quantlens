@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict')
 const {readFileSync}=require('node:fs')
 const {join}=require('node:path')
-const {tradingPair,parseCalendar,signals,bulletin}=require('../scripts/preopen')
+const {tradingPair,parseCalendar,signals,signalSnapshot,bulletin}=require('../scripts/preopen')
 const {grade}=require('../web/ratings')
 const at=day=>Date.parse(day+'T00:30:00Z')
 async function test(){
@@ -23,12 +23,33 @@ async function test(){
   const sample={stat:'ok',data:[['2026-01-01','元旦'],['2026-01-02','國曆新年開始交易日'],['2026-02-11','農曆春節前最後交易日'],['2026-12-25','行憲紀念日']]}
   assert.equal(parseCalendar(sample,2026).size,2)
   assert.throws(()=>parseCalendar(sample,2027))
-  const rows={2330:[['2026-12-21']]}
+  const rows={2330:[['2026-12-18',100,1000],['2026-12-21',105,2000]]}
   const rate=(a,b)=>(_,swing)=>{const score=swing?b:a;return {score,label:grade(score)}}
-  assert.deepEqual(signals(rows,'2026-12-21',rate(80,93)),['2330 台積電｜短線 80、波段 93'])
-  assert.deepEqual(signals(rows,'2026-12-21',rate(79,80)),['2330 台積電｜波段 80'])
+  assert.deepEqual(signals(rows,'2026-12-21',rate(80,93)),['2330 台積電｜短線 80、波段 93｜收盤 105 元（+5%）・量 2 張'])
+  assert.deepEqual(signals(rows,'2026-12-21',rate(79,80)),['2330 台積電｜波段 80｜收盤 105 元（+5%）・量 2 張'])
   assert.equal(signals(rows,'2026-12-21',rate(79,70)).length,0)
   assert.throws(()=>signals(rows,'2026-12-22',rate(80,90)))
+  const snapshot=signalSnapshot(rows,'2026-12-21',rate(80,93))
+  assert.deepEqual(snapshot.picks[0],{
+    stock_id:'2330',name:'台積電',as_of_date:'2026-12-21',
+    close:105,volume:2000,change_pct:5,scores:{short:80,swing:93}
+  })
+  assert.equal(snapshot.strategy_version,'ratings-v1')
+  const fs=require('node:fs')
+  const os=require('node:os')
+  const dir=fs.mkdtempSync(join(os.tmpdir(),'quantlens-signal-'))
+  process.env.SIGNAL_SNAPSHOT_PATH=join(dir,'signal.json')
+  try{
+    const message=await bulletin(()=>now,pair,async()=>snapshot)
+    assert.match(message,/收盤 105 元/)
+    const saved=JSON.parse(fs.readFileSync(process.env.SIGNAL_SNAPSHOT_PATH,'utf8'))
+    assert.equal(saved.notification_date,'2026-12-22')
+    assert.deepEqual(saved.picks,snapshot.picks)
+    await assert.rejects(bulletin(()=>now,pair,async()=>snapshot),/EEXIST/)
+  }finally{
+    delete process.env.SIGNAL_SNAPSHOT_PATH
+    fs.rmSync(dir,{recursive:true,force:true})
+  }
 }
 test().catch(e=>{console.error(e);process.exitCode=1})
 
