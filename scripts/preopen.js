@@ -34,26 +34,44 @@ async function tradingPair(now,calendar=holidays,requireOpen=true){
   }
   throw Error('無法確認前一交易日')
 }
-function signals(result,previous,score=rating){
-  const lines=[]
+function signalSnapshot(result,previous,score=rating){
+  const picks=[]
   for(const [id,rows] of Object.entries(result)){
-    if(rows.at(-1)?.[0]!==previous) throw Error('行情未更新至前一交易日')
-    const labels=[]
-    for(const swing of [false,true]){
+    const latest=rows.at(-1), prior=rows.at(-2)
+    if(latest?.[0]!==previous) throw Error('行情未更新至前一交易日')
+    const [date,close,volume]=latest
+    if(!Number.isFinite(close)||close<=0||!Number.isFinite(volume)||volume<0||
+       !prior||!Number.isFinite(prior[1])||prior[1]<=0) throw Error('訊號基準行情異常')
+    const scores={}
+    for(const [key,swing] of [['short',false],['swing',true]]){
       const card=score(rows,swing)
       if(card.error||!Number.isFinite(card.score)) throw Error('評級資料不足')
-      if(card.label==='強力買進') labels.push((swing?'波段':'短線')+' '+card.score)
+      if(card.label==='強力買進') scores[key]=card.score
     }
-    if(labels.length) lines.push(id+' '+universe.names[id]+'｜'+labels.join('、'))
+    if(Object.keys(scores).length) picks.push({
+      stock_id:id,name:universe.names[id],as_of_date:date,
+      close,volume,change_pct:Math.round((close/prior[1]-1)*10000)/100,scores
+    })
   }
-  return lines
+  return {schema_version:1,strategy_version:'ratings-v1',as_of_date:previous,picks}
+}
+function signals(result,previous,score=rating){
+  return signalSnapshot(result,previous,score).picks.map(formatPick)
+}
+function formatPick(pick){
+  const scores=[]
+  if(pick.scores.short!==undefined) scores.push('短線 '+pick.scores.short)
+  if(pick.scores.swing!==undefined) scores.push('波段 '+pick.scores.swing)
+  return pick.stock_id+' '+pick.name+'｜'+scores.join('、')+
+    '｜收盤 '+pick.close+' 元（'+(pick.change_pct>=0?'+':'')+pick.change_pct+'%）'+
+    '・量 '+Math.round(pick.volume/1000)+' 張'
 }
 async function scan(now,pair){
   const range={...sessionWindow(now),end:pair.previous}
   const data=await dailySnapshot(Object.keys(universe.names),range,'',()=>{})
-  return signals(prepare(data,universe).result,pair.previous)
+  return signalSnapshot(prepare(data,universe).result,pair.previous)
 }
-module.exports={tradingPair,parseCalendar,signals,scan}
+module.exports={tradingPair,parseCalendar,signals,signalSnapshot,scan}
 
 function inWindow(now){
   const local=new Date(now+8*3600000)
@@ -65,9 +83,15 @@ async function bulletin(clock=Date.now,getPair=tradingPair,getLines=scan){
   if(!inWindow(now)) return null
   const pair=await getPair(now)
   if(!pair) return null
-  const lines=await getLines(now,pair)
+  const found=await getLines(now,pair)
+  const lines=Array.isArray(found)?found:found.picks.map(formatPick)
   const done=clock()
   if(!lines.length||!inWindow(done)||done-now>=1800000) return null
+  if(!Array.isArray(found)&&process.env.SIGNAL_SNAPSHOT_PATH){
+    require('node:fs').writeFileSync(process.env.SIGNAL_SNAPSHOT_PATH,
+      JSON.stringify({...found,notification_date:pair.today,generated_at:new Date(done).toISOString()})+'\\n',
+      {flag:'wx'})
+  }
   return ['QuantLens｜'+pair.today+' 盤前強力買進 · '+lines.length+' 檔',
     '依 '+pair.previous+' 收盤評級（滿分 100）',...lines,
     '技術評級僅供研究，非下單指令。'].join('\n')
@@ -79,7 +103,8 @@ async function preview(now=Date.now(),calendar=holidays,getLines=scan){
   const cutoff=sessionWindow(now).end
   const afterCutoff=Date.parse(cutoff+'T00:00:00+08:00')+86400000
   const pair=await tradingPair(afterCutoff,calendar,false)
-  const lines=await getLines(now,pair)
+  const found=await getLines(now,pair)
+  const lines=Array.isArray(found)?found:found.picks.map(formatPick)
   return ['【測試】QuantLens 正式盤前分析試跑',
     '排程開關已啟用｜依 '+pair.previous+' 收盤評級',
     '掃描 '+Object.keys(universe.names).length+' 檔，強力買進 '+lines.length+' 檔',
