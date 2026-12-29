@@ -89,7 +89,7 @@ async function bulletin(clock=Date.now,getPair=tradingPair,getLines=scan){
   if(!lines.length||!inWindow(done)||done-now>=1800000) return null
   if(!Array.isArray(found)&&process.env.SIGNAL_SNAPSHOT_PATH){
     require('node:fs').writeFileSync(process.env.SIGNAL_SNAPSHOT_PATH,
-      JSON.stringify({...found,notification_date:pair.today,generated_at:new Date(done).toISOString()})+'\\n',
+      JSON.stringify({...found,notification_date:pair.today,generated_at:new Date(done).toISOString()})+'\n',
       {flag:'wx'})
   }
   return ['QuantLens｜'+pair.today+' 盤前強力買進 · '+lines.length+' 檔',
